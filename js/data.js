@@ -111,3 +111,24 @@ export const STAGES = [
     hazards: ['蜻蜓女王', '護衛蜻蜓', '狂暴化', '人類甦醒'],
   },
 ];
+
+// Bonus missions: 3 per stage. kind → counter tracked in game.mission()
+export const MISSION_TEXT = {
+  parts: (n) => `叮咬 ${n} 個不同部位`,
+  selfslap: (n) => `讓人類打到自己 ${n} 次`,
+  dew: (n) => `收集 ${n} 顆隱藏露珠`,
+  near: (n) => `驚險閃避 ${n} 次`,
+  gulp: (n) => `一口氣吸 ${n} μL 不中斷`,
+  greedy: (n) => `用「貪吸」吸到 ${n} μL`,
+  nodeath: () => '零死亡吸滿目標',
+};
+export const MISSIONS = [
+  [['parts', 3], ['gulp', 12], ['dew', 3]],
+  [['selfslap', 1], ['near', 3], ['dew', 3]],
+  [['parts', 4], ['greedy', 25], ['dew', 3]],
+  [['selfslap', 2], ['gulp', 15], ['dew', 3]],
+  [['parts', 4], ['near', 6], ['dew', 3]],
+  [['selfslap', 2], ['nodeath', 1], ['dew', 3]],
+  [['near', 8], ['greedy', 45], ['dew', 3]],
+  [['nodeath', 1], ['gulp', 20], ['dew', 3]],
+];

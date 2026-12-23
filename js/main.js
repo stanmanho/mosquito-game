@@ -1,6 +1,6 @@
 import { UI } from './ui.js';
 import { Game } from './game.js';
-import { SPECIES, STAGES, RANKS } from './data.js';
+import { SPECIES, STAGES, MISSIONS, MISSION_TEXT, RANKS } from './data.js';
 
 const $ = (id) => document.getElementById(id);
 const ui = new UI();
@@ -168,7 +168,7 @@ function renderStages() {
     const best = game.save.best[i];
     const b = document.createElement('button');
     b.className = 'st-card' + (unlocked ? '' : ' locked') + (st.boss ? ' boss' : '');
-    b.innerHTML = `<div class="num"></div><div class="badge"></div><h3></h3><div class="stars"></div><p></p><div class="meta"></div><div class="chips"></div><div class="best"></div>`;
+    b.innerHTML = `<div class="num"></div><div class="badge"></div><h3></h3><div class="stars"></div><p></p><div class="meta"></div><ul class="mis"></ul><div class="chips"></div><div class="best"></div>`;
     b.querySelector('.badge').textContent = st.boss ? 'BOSS 魔王關' : st.practice ? '練習' : '挑戰';
     b.querySelector('.stars').textContent = '危險 ' + '●'.repeat(st.difficulty + 1) + '○'.repeat(Math.max(0, 7 - st.difficulty));
     b.querySelector('.num').textContent = String(i + 1).padStart(2, '0');
@@ -176,6 +176,8 @@ function renderStages() {
     b.querySelector('p').textContent = unlocked ? st.sub : '通關上一關後解鎖';
     b.querySelector('.meta').textContent = `目標 ${st.target} μL｜限時 ${Math.floor(st.time / 60)}:${String(st.time % 60).padStart(2, '0')}` + (best ? `｜最佳 ${best.score.toLocaleString()}` : '');
     b.querySelector('.chips').innerHTML = st.hazards.map((h) => `<span>${h}</span>`).join('');
+    const ms = (game.save.missions || {})[i] || [];
+    b.querySelector('.mis').innerHTML = unlocked ? (MISSIONS[i] || []).map(([k, n], j) => `<li class="${ms[j] ? 'done' : ''}">${MISSION_TEXT[k](n)}</li>`).join('') : '';
     const be = b.querySelector('.best');
     if (best) { be.textContent = best.rank; be.style.color = RANKS.indexOf(best.rank) >= 6 ? '#ffcf4a' : RANKS.indexOf(best.rank) >= 4 ? '#e3263f' : '#f6efe9'; }
     b.addEventListener('click', () => {

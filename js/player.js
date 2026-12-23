@@ -133,12 +133,17 @@ export class Player {
       if (this.sucking) {
         const frenzy = this.skillOn && this.sp.skill.id === 'frenzy' ? 3 : 1;
         const hot = g.hotspotMul(this.pos);
-        const rate = 4.2 * st.suck * m.suck * L.col.info.rich * frenzy * hot;
+        // suck power: lean forward = greedy (fast, painful), lean back = gentle (slow, quiet)
+        const sy = -Math.max(-1, Math.min(1, input.steer.y));
+        const tgtPow = sy > 0.15 ? 1 + 0.9 * (sy - 0.15) / 0.85 : sy < -0.15 ? 1 - 0.45 * (-sy - 0.15) / 0.85 : 1;
+        this.suckPow = (this.suckPow ?? 1) + (tgtPow - (this.suckPow ?? 1)) * Math.min(1, dt * 8);
+        const rate = 4.2 * st.suck * m.suck * L.col.info.rich * frenzy * hot * this.suckPow;
         const gained = rate * dt;
         this.blood += gained;
         L.suckedHere += gained;
         const painless = this.skillOn && this.sp.skill.id === 'numb';
-        const painMul = painless ? 0 : m.numb / Math.sqrt(st.stealth) * (hot > 1 ? 1.2 : 1);
+        const painMul = painless ? 0 : m.numb / Math.sqrt(st.stealth) * (hot > 1 ? 1.2 : 1) * Math.pow(this.suckPow, 1.8);
+        if (this.suckPow > 1.3) g.greedyGain(gained);
         L.human.onBite(L.col, dt, painMul);
         if (m.regen) this.hp = Math.min(this.maxHp, this.hp + m.regen * dt);
         g.onSuck(gained, L);

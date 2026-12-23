@@ -117,6 +117,7 @@ export class AudioEngine {
       case 'clear': [392, 523, 659, 784, 1046, 1318].forEach((f, i) => this._tone(f, 0.4, { type: 'triangle', gain: 0.2, when: i * 0.09 })); break;
       case 'stamp': this._tone(90, 0.5, { gain: 0.6, f1: 40 }); this._noise(0.3, { type: 'lowpass', f0: 600, gain: 0.7 }); break;
       case 'tick': this._tone(1500, 0.03, { type: 'square', gain: 0.06 }); break;
+      case 'dew': [1318, 1760, 2637].forEach((f, i) => this._tone(f, 0.25, { type: 'sine', gain: 0.18, when: i * 0.07 })); break;
       case 'screech': this._tone(3200, 0.18, { type: 'sawtooth', gain: 0.12, f1: 1800 }); this._tone(3800, 0.12, { type: 'square', gain: 0.06, f1: 2400, when: 0.08 }); break;
       case 'whir': this._noise(0.35, { f0: 150, f1: 400, q: 6, gain: 0.5, attack: 0.05 }); this._tone(90, 0.3, { type: 'sawtooth', gain: 0.12 }); break;
       case 'croak': this._tone(160, 0.12, { type: 'sawtooth', gain: 0.25, f1: 110 }); this._tone(150, 0.1, { type: 'sawtooth', gain: 0.2, f1: 100, when: 0.14 }); break;

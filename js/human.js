@@ -226,7 +226,7 @@ export class Human {
     this.spray = buildSprayCan(); this.spray.visible = false; B.haL.add(this.spray); this.spray.position.y = -0.05;
 
     // status icon
-    this.iconTex = { z: Tex.label('Zzz', '#9cc9ff'), q: Tex.label('?', '#ffd54a'), e: Tex.label('!', '#ff3048') };
+    this.iconTex = { z: Tex.label('Zzz', '#9cc9ff'), q: Tex.label('?', '#ffd54a'), e: Tex.label('!', '#ff3048'), x: Tex.label('痛!', '#ff9a3a') };
     this.icon = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.iconTex.z, depthTest: false, transparent: true }));
     this.icon.scale.set(0.22, 0.11, 1);
     this.icon.renderOrder = 10;
@@ -390,6 +390,18 @@ export class Human {
     if (this.welts.length > 12) { const w = this.welts.shift(); w.mesh.parent.remove(w.mesh); }
   }
 
+  // Player dodged at the last moment: the human smacks their own skin.
+  selfSlap(at) {
+    const g = this.game;
+    this.stunT = 2.4;
+    this.pain = 0;
+    this.alert = Math.max(10, this.alert - 35);
+    g.fx.puff(at, 0xffd0c0, 10);
+    g.audio.sfx('clap');
+    g.shakeCam(0.25);
+    g.onSelfSlap(this, at);
+  }
+
   // --- actions
   startAction(a) {
     this.action = a;
@@ -459,7 +471,10 @@ export class Human {
       this.awakeTimer = 12; g.onHumanWake?.();
     }
 
-    this.locomote(dt, player);
+    if (this.stunT > 0) {
+      this.stunT -= dt;
+      this.actionCd = Math.max(this.actionCd, 0.3);
+    } else this.locomote(dt, player);
     // ---- decide
     this.actionCd -= dt; this.toolCd -= dt;
     if (!this.action && this.actionCd <= 0 && pAlive) this.decide(player);
@@ -486,6 +501,7 @@ export class Human {
     this.icon.position.copy(head).add(_v.set(0, 0.28, 0));
     let k = this.awake ? (this.alert > 60 || this.action ? 'e' : this.alert > 30 ? 'q' : null) : (this.alert > 55 ? 'q' : 'z');
     if (this.action && this.action.windup && this.action.phase === 'windup') k = 'e';
+    if (this.stunT > 0) { k = 'x'; this.b.head.rotateZ(Math.sin(this.t * 14) * 0.03); }
     this.icon.visible = !!k;
     if (k) {
       this.icon.material.map = this.iconTex[k];
@@ -679,7 +695,7 @@ export class Human {
         if (raise.distanceTo(sh) > R) raise.sub(sh).setLength(R * 0.98).add(sh);
         this.armCur[s].lerp(raise, 1 - Math.exp(-7 * dt));
       } else if (a.t < a.windup + a.strike) {
-        if (a.phase !== 'strike') { a.phase = 'strike'; g.audio.sfx('swoosh'); }
+        if (a.phase !== 'strike') { a.phase = 'strike'; g.audio.sfx('swoosh'); a.onBody = !!(player.landed && player.landed.human === this); }
         const tgt = a.target.clone();
         if (a.normal) tgt.addScaledVector(a.normal, 0.02);
         this.armCur[s].lerp(tgt, 1 - Math.exp(-45 * dt));
@@ -692,6 +708,7 @@ export class Human {
         g.audio.sfx('slap');
         g.fx.dust(a.target);
         if ((dist < hitR || onSpot) && !player.dead) g.hitPlayer(a.type === 'slap' ? 85 : 70, 'hand', hp);
+        else if (a.onBody && !player.dead) this.selfSlap(a.target);
         else if (dist < 0.32) g.nearMiss(a.target);
         g.shakeCam(0.15);
         this.pain = 0;
@@ -716,7 +733,7 @@ export class Human {
           this.armCur[s].lerp(p, 1 - Math.exp(-9 * dt));
         }
       } else if (a.t < a.windup + a.strike) {
-        if (a.phase !== 'strike') { a.phase = 'strike'; g.audio.sfx('swoosh'); }
+        if (a.phase !== 'strike') { a.phase = 'strike'; g.audio.sfx('swoosh'); a.onBody = !!(player.landed && player.landed.human === this); }
         for (const s of ['L', 'R']) this.armCur[s].lerp(a.target, 1 - Math.exp(-50 * dt));
       } else if (!a.resolved) {
         a.resolved = true;
@@ -724,6 +741,7 @@ export class Human {
         g.shakeCam(0.2);
         const d = a.target.distanceTo(player.pos);
         if (d < 0.1 + player.radius && !player.dead) g.hitPlayer(75, 'clap', a.target);
+        else if (a.onBody && !player.dead) this.selfSlap(a.target);
         else if (d < 0.3) g.nearMiss(a.target);
       } else if (a.t < a.windup + a.strike + a.recover) {
         a.phase = 'recover';

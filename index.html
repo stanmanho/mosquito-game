@@ -43,6 +43,7 @@
       <div id="lives"></div>
       <div class="bar" id="hpBar"><i></i><span>生命</span></div>
       <div class="bar small" id="stBar"><i></i><span>體力</span></div>
+      <ul id="misList"></ul>
     </div>
     <div class="hud-tc">
       <div id="timer">2:30</div>
@@ -77,6 +78,7 @@
     <div id="tutorial"></div>
     <div id="stuck"><b>搖晃 iPad 或連按「閃避」掙脫！</b><div class="wbar"><i></i></div></div>
     <div id="shakeHint">搖晃！</div>
+    <div id="suckMeter" hidden><span id="suckLabel">普通</span><div class="sm-bar"><b></b><i id="suckNeedle"></i></div></div>
     <div id="landInfo"></div>
 
     <div id="joyZone"></div>
@@ -140,6 +142,7 @@
   <section id="scr-pause" class="screen modal">
     <div class="panel">
       <h2>暫停</h2>
+      <ul id="psMis" class="mis-res"></ul>
       <div class="menu">
         <button class="btn primary" id="psResume">繼續</button>
         <button class="btn" id="psCalib">重新校正水平</button>
@@ -169,6 +172,7 @@
         <div class="rank-box"><div id="rank" class="rank">S</div><div id="rankTitle"></div></div>
       </div>
       <table id="resRows"></table>
+      <ul id="resMis" class="mis-res"></ul>
       <div class="res-total"><span>總分</span><b id="resTotal">0</b><em id="resBest"></em></div>
       <div id="resUnlock"></div>
       <div class="row-btns">
@@ -203,9 +207,13 @@
         <div><b>降落與吸血</b><p>飛到人類<em>露出的皮膚</em>上會自動降落。按住「吸血」開始吸。紅色光點是<em>血管熱點</em>，吸血速度 ×2。</p></div>
         <div><b>被發現</b><p>嗡嗡聲、被看到、叮咬的痛都會讓人類警覺。頭上出現紅色 <em>!</em> 代表要出手了 — 立刻起飛！</p></div>
         <div><b>閃避</b><p><em>搖晃 iPad</em> 或按「閃避」：瞬間側閃並短暫無敵。在攻擊命中前一刻閃開可得「驚險閃過」高分。</p></div>
-        <div><b>危險</b><p>巴掌、雙手合擊、電蚊拍、殺蟲劑噴霧、蚊香煙柱、捕蚊燈紫光吸力、電風扇強風、壁虎舌頭、蜘蛛網。</p></div>
+        <div><b>危險</b><p>巴掌、雙手合擊、腳踩、電蚊拍、殺蟲劑、蚊香、捕蚊燈、電風扇、壁虎、蜘蛛網、黏蠅紙，以及會追殺你的蜻蜓、蝙蝠、青蛙、跳蛛。</p></div>
         <div><b>成長</b><p>吸血會讓肚子變紅變大。每吸滿 25% 進化一次，選擇新能力。但體型越大越顯眼！</p></div>
         <div><b>熱感視覺</b><p>按「熱感」切換紅外線視角，像真正的蚊子一樣看見人類的體溫與呼出的二氧化碳。</p></div>
+        <div><b>貪吸 / 輕吸</b><p>吸血時<em>往前傾</em> (或搖桿往前) 是貪吸：吸得快但人類很痛、很快發現；<em>往後仰</em>是輕吸：慢但安靜。</p></div>
+        <div><b>讓人類打自己</b><p>停在人身上時，巴掌打下來的<em>最後一刻</em>才起飛，他就會打到自己、痛得停手幾秒，趁機去叮別的地方！</p></div>
+        <div><b>挑戰任務</b><p>每關 3 個任務 (畫面左上角)，完成可加分並在選關畫面點亮 ★。</p></div>
+        <div><b>隱藏露珠</b><p>每關藏著 3 顆發光露珠，常躲在家具後面或底下。撿到可回復生命。熱感視覺下更容易找。</p></div>
         <div><b>評分</b><p>吸滿目標後飛進綠色出口逃脫。依吸血量、連擊、閃避、時間、存活評定 D · C · B · A · S · SS · SSS。</p></div>
       </div>
       <p class="note">鍵盤：WASD/方向鍵 飛行、空白鍵 衝刺/吸血、Shift 懸停、E 閃避、Q 技能、T 熱感、C 校正、Esc 暫停</p>

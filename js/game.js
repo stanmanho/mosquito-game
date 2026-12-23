@@ -11,7 +11,7 @@ import { Hazards } from './hazards.js';
 import { buildStage } from './stages.js';
 import { Player, applyPerk } from './player.js';
 import { buildMosquito } from './mosquito.js';
-import { SPECIES, PERKS, STAGES, RANKS, RANK_MULT, RANK_TITLES } from './data.js';
+import { SPECIES, PERKS, STAGES, RANKS, RANK_MULT, RANK_TITLES, MISSIONS, MISSION_TEXT } from './data.js';
 import { clamp, damp, rand, pick, closestOnSegment } from './util.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -180,6 +180,11 @@ export class Game {
     this.nearCd = 0;
     this.hotspots = [];
     for (let k = 0; k < 3; k++) this.spawnHotspot();
+    this.mis = { parts: new Set(), selfslap: 0, dew: 0, near: 0, gulp: 0, greedy: 0 };
+    this.missions = (MISSIONS[stageIdx] || []).map(([k, n]) => ({ k, n, done: false, text: MISSION_TEXT[k](n) }));
+    this.ui.missions(this.missions);
+    this.spawnDew(3);
+    this.suckTipShown = false;
     this.state = 'playing';
     this.timeScale = 1;
     this.ui.hud(true);
@@ -276,6 +281,7 @@ export class Game {
   onLand(L) {
     this.audio.sfx('bite');
     this.ui.toast(`降落在${L.col.info.name}！按住吸血`, 'land');
+    if (!this.suckTipShown) { this.suckTipShown = true; setTimeout(() => this.player?.state === 'landed' && this.ui.toast('吸血時往前傾＝貪吸 (快但很痛)，往後傾＝輕吸 (慢但安靜)', 'skill'), 1200); }
     this.landSucked = 0;
     this.landHit = false;
     this.bitStarted = false;
@@ -296,9 +302,12 @@ export class Game {
       this.score.bites++;
       this.audio.sfx('slurp');
       L.human.addWelt(L.col, L.localPos.clone().addScaledVector(L.localN, -0.012 * this.player.size));
+      this.mis.parts.add(L.col.part);
+      this.checkMissions();
       if (this.tutorialStep === 2) this.nextTutorial();
     }
     this.landSucked += gained;
+    if (this.landSucked > this.mis.gulp) { this.mis.gulp = this.landSucked; if (Math.floor(this.landSucked) !== Math.floor(this.landSucked - gained)) this.checkMissions(); }
     const over = this.player.blood > this.stageDef.target;
     this.score.blood += gained * 10 * this.comboMult * (over ? 1.5 : 1);
     if (Math.random() < 0.05) this.fx.blood(this.player.pos, 1);
@@ -325,6 +334,103 @@ export class Game {
       this.ui.toast('飛向綠色出口逃脫，或繼續吸血賺 1.5 倍分數', 'exit');
     }
   }
+  greedyGain(v) {
+    const before = Math.floor(this.mis.greedy);
+    this.mis.greedy += v;
+    if (Math.floor(this.mis.greedy) !== before) this.checkMissions();
+  }
+  onSelfSlap(h, at) {
+    this.mis.selfslap++;
+    this.score.selfSlap = (this.score.selfSlap || 0) + 1;
+    this.score.blood += 250;
+    this.ui.bigText('啪！他打到自己了！', 'full');
+    this.ui.toast('人類自打 +250｜他痛得停手了，趁現在！', 'combo');
+    this.slowmo(0.35, 0.4);
+    this.checkMissions();
+  }
+  missionValue(m) {
+    const M = this.mis;
+    switch (m.k) {
+      case 'parts': return M.parts.size;
+      case 'selfslap': return M.selfslap;
+      case 'dew': return M.dew;
+      case 'near': return M.near;
+      case 'gulp': return M.gulp;
+      case 'greedy': return M.greedy;
+      case 'nodeath': return this.player && this.player.growth >= 1 && this.score.deaths === 0 ? 1 : 0;
+    }
+    return 0;
+  }
+  checkMissions() {
+    if (!this.missions) return;
+    for (const m of this.missions) {
+      if (m.done) continue;
+      if (this.missionValue(m) >= m.n) {
+        m.done = true;
+        this.audio.sfx('level');
+        this.ui.toast('★ 任務達成：' + m.text, 'exit');
+        this.ui.missions(this.missions);
+      }
+    }
+  }
+
+  // Hidden dew drops tucked near furniture: heal + mission progress.
+  spawnDew(n) {
+    this.dews = [];
+    const S = this.stage, B = S.bounds;
+    const cands = [];
+    const tmp = new THREE.Box3();
+    for (let i = 0; i < 500 && cands.length < 80; i++) {
+      const p = V(rand(B.min.x + 0.3, B.max.x - 0.3), rand(0.12, Math.min(2.2, B.max.y - 0.3)), rand(B.min.z + 0.3, B.max.z - 0.3));
+      let inside = false, near = 0;
+      for (const b of S.colliders) {
+        tmp.copy(b).expandByScalar(0.06);
+        if (tmp.containsPoint(p)) { inside = true; break; }
+        if (b.distanceToPoint(p) < 0.25) near++;
+      }
+      if (inside || !near) continue;
+      if (this.humans.some((h) => h.chestPos(V()).distanceTo(p) < 0.8)) continue;
+      if (this.hazards.list.some((h) => h.pos && h.pos.distanceTo(p) < 0.6)) continue;
+      if (p.distanceTo(S.spawn.pos) < 1.0) continue;
+      cands.push(p);
+    }
+    const mat = new THREE.MeshPhysicalMaterial({ color: 0xbff4ff, emissive: 0x4ad8ff, emissiveIntensity: 0.9, roughness: 0.05, clearcoat: 1, transparent: true, opacity: 0.85 });
+    const geo = new THREE.SphereGeometry(0.022, 16, 12);
+    for (let k = 0; k < n && cands.length; k++) {
+      // pick the candidate farthest from already chosen drops
+      let best = 0, bestD = -1;
+      cands.forEach((c, i) => { const d = Math.min(9, ...this.dews.map((w) => w.pos.distanceTo(c))); if (d > bestD) { bestD = d; best = i; } });
+      const pos = cands.splice(best, 1)[0];
+      const m = new THREE.Mesh(geo, mat);
+      m.scale.set(1, 1.25, 1);
+      m.position.copy(pos);
+      m.userData.heat = 0.7;
+      S.group.add(m);
+      this.dews.push({ pos, mesh: m, t: rand(0, 6) });
+    }
+  }
+  updateDew(dt) {
+    const p = this.player;
+    for (const d of this.dews) {
+      if (d.taken) continue;
+      d.t += dt;
+      d.mesh.position.y = d.pos.y + Math.sin(d.t * 2) * 0.015;
+      d.mesh.rotation.y += dt;
+      if (Math.random() < dt * 3) this.fx.glow(d.mesh.position, 0x6ae0ff, 0.05, 0.5);
+      if (!p.dead && p.pos.distanceTo(d.mesh.position) < 0.07 + p.radius) {
+        d.taken = true;
+        d.mesh.visible = false;
+        p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.35);
+        this.score.blood += 100;
+        this.mis.dew++;
+        this.audio.sfx('dew');
+        this.fx.puff(d.mesh.position, 0x9fe8ff, 14);
+        this.ui.toast(`找到露珠！生命回復｜${this.mis.dew}/${this.dews.length}`, 'skill');
+        this.checkMissions();
+      }
+    }
+  }
+
   levelUp() {
     this.level++;
     this.audio.sfx('level');
@@ -348,6 +454,7 @@ export class Game {
     if (this.nearCd > 0 || !this.player || this.player.dead) return;
     this.nearCd = 0.6;
     this.score.dodges++;
+    if (this.mis) { this.mis.near++; this.checkMissions(); }
     this.audio.sfx('near');
     this.ui.toast('驚險閃過！+150', 'near');
     this.slowmo(0.4, 0.2);
@@ -499,13 +606,18 @@ export class Game {
     const escB = escaped ? 500 : 0;
     const noDeath = cleared && s.deaths === 0 ? 500 : 0;
     const pen = s.deaths * 300;
+    this.checkMissions();
+    if (this.missions) for (const m of this.missions) if (m.k === 'nodeath' && cleared && s.deaths === 0) m.done = true;
+    const misDone = (this.missions || []).filter((m) => m.done).length;
+    const misPts = misDone * 400;
     rows.push(['吸血量 (含連擊加成)', `${Math.round(this.player.blood)} / ${def.target} μL`, bloodPts]);
     rows.push(['叮咬次數', `${s.bites} 次`, bites]);
     rows.push(['驚險閃避', `${s.dodges} 次`, dodges]);
     rows.push(['剩餘時間', cleared ? `${Math.floor(this.timeLeft)} 秒` : '—', timeB]);
     rows.push(['成功逃脫', escaped ? '是' : '否', escB]);
     rows.push(['零死亡', s.deaths === 0 ? '是' : `陣亡 ${s.deaths} 次`, noDeath - pen]);
-    const total = Math.max(0, bloodPts + bites + dodges + timeB + escB + noDeath - pen);
+    rows.push(['挑戰任務', `${misDone} / ${(this.missions || []).length}`, misPts]);
+    const total = Math.max(0, bloodPts + bites + dodges + timeB + escB + noDeath - pen + misPts);
     const base = def.target * 10;
     let ri = 0;
     for (let i = RANKS.length - 1; i >= 0; i--) if (total >= RANK_MULT[i] * base) { ri = i; break; }
@@ -517,6 +629,9 @@ export class Game {
     if (newBest) this.save.best[this.stageIndex] = { score: total, rank, species: this.species.id };
     else if (RANKS.indexOf(rank) > RANKS.indexOf(prev.rank)) prev.rank = rank;
     if (cleared && !this.save.cleared.includes(this.stageIndex)) this.save.cleared.push(this.stageIndex);
+    this.save.missions = this.save.missions || {};
+    const prevM = this.save.missions[this.stageIndex] || [];
+    this.save.missions[this.stageIndex] = (this.missions || []).map((m, i) => !!(m.done || prevM[i]));
     const unlocks = [];
     for (const sp of SPECIES) {
       if (!sp.unlock || this.save.unlocked.includes(sp.id)) continue;
@@ -526,7 +641,7 @@ export class Game {
     this.writeSave();
     this.ui.showResults({
       cleared, escaped, rows, total, rank, title: RANK_TITLES[rank], newBest, unlocks,
-      stageName: def.name, species: this.species, maxCombo: s.maxCombo, hasNext: this.stageIndex < STAGES.length - 1 && cleared,
+      stageName: def.name, missions: this.missions, species: this.species, maxCombo: s.maxCombo, hasNext: this.stageIndex < STAGES.length - 1 && cleared,
     });
     this.audio.sfx(cleared ? 'clear' : 'death');
   }
@@ -624,6 +739,7 @@ export class Game {
       this.fx.trail(back, p.cloaked ? 0x9080ff : 0xffd0d8);
     }
 
+    this.updateDew(dt);
     // hotspots pulse
     for (const hs of this.hotspots) {
       hs.t += dt;
@@ -758,7 +874,7 @@ export class Game {
     if (threat && this.ui.el.warn.classList.contains('on')) this.ui.warnHold();
     this.ui.updateHUD({
       hp: p.hp / p.maxHp, stamina: p.stamina, blood: p.growth, level: this.level, alert: Math.max(...this.humans.map((x) => x.alert)) / 100,
-      asleep: this.humans.every((x) => !x.awake), boss: this.stage.boss ? 1 - Math.min(1, p.growth) : null, phase: this.phase, time: this.timeLeft, score: Math.round(this.score.blood + this.score.bites * 30 + this.score.dodges * 150),
+      asleep: this.humans.every((x) => !x.awake), suckPow: p.state === 'landed' && p.sucking ? p.suckPow : null, boss: this.stage.boss ? 1 - Math.min(1, p.growth) : null, phase: this.phase, time: this.timeLeft, score: Math.round(this.score.blood + this.score.bites * 30 + this.score.dodges * 150),
       combo: this.comboMult, lives: this.lives, skillCd: p.skillCd / (p.sp.skill.cd * p.mods.skillCd), skillOn: p.skillOn,
       dodgeCd: p.dodgeCd / (1.5 * p.mods.dodgeCd), state: p.state, sucking: p.sucking, marker, exitMarker, threat: !!threat,
       landedPart: p.landed?.col.info.name, hot: p.state === 'landed' && this.hotspotMul(p.pos) > 1,

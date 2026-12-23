@@ -278,3 +278,20 @@ select { font: inherit; font-size: 16px; padding: 8px 12px; border-radius: 10px;
 @keyframes stamp { from { opacity: 0; transform: scale(3) rotate(-15deg); } to { opacity: 1; transform: scale(1) rotate(-6deg); } }
 @keyframes perkIn { from { opacity: 0; transform: translateY(20px); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; } }
+
+/* missions */
+#misList { list-style: none; margin: 8px 0 0; padding: 0; font-size: 12px; line-height: 1.55; color: rgba(246, 239, 233, 0.72); text-shadow: 0 1px 3px #000; }
+#misList li::before, .mis-res li::before { content: "☆ "; color: rgba(255, 207, 74, 0.6); }
+#misList li.done, .mis-res li.done { color: #ffcf4a; }
+#misList li.done::before, .mis-res li.done::before { content: "★ "; color: #ffcf4a; }
+.mis-res { list-style: none; padding: 0; margin: 10px 0 4px; font-size: 14px; line-height: 1.7; color: rgba(246, 239, 233, 0.75); text-align: left; }
+.st-card .mis { font-size: 12px; line-height: 1.5; color: rgba(246, 239, 233, 0.6); margin: 0; padding: 0; list-style: none; }
+.st-card .mis li.done { color: #ffcf4a; }
+.st-card .mis li::before { content: "☆ "; } .st-card .mis li.done::before { content: "★ "; }
+
+/* suck power meter */
+#suckMeter { position: absolute; left: 50%; bottom: calc(54px + var(--sab)); transform: translateX(-50%); width: 220px; text-align: center; font-size: 13px; font-weight: 900; text-shadow: 0 1px 3px #000; }
+#suckMeter .sm-bar { position: relative; height: 10px; margin-top: 4px; border-radius: 6px; overflow: visible; background: linear-gradient(90deg, #4ad8ff 0%, #7dffb0 30%, #ffe27a 55%, #ff7a4a 75%, #e3263f 100%); box-shadow: 0 0 0 1px rgba(0,0,0,.5); }
+#suckMeter i { position: absolute; top: -4px; width: 4px; height: 18px; margin-left: -2px; border-radius: 2px; background: #fff; box-shadow: 0 0 6px #fff; left: 32%; }
+#suckMeter.greedy #suckLabel { color: #ff5a6a; animation: pulse 0.3s infinite alternate; }
+#suckMeter.gentle #suckLabel { color: #8ae4ff; }

@@ -85,6 +85,12 @@ export class UI {
     this.el.thermalFrame.classList.toggle('on', on);
   }
 
+  missions(list) {
+    const html = (list || []).map((m) => `<li class="${m.done ? 'done' : ''}">${m.text}</li>`).join('');
+    $('misList').innerHTML = html;
+    $('psMis').innerHTML = html;
+  }
+
   boss(info) {
     const el = document.getElementById('bossBar');
     el.hidden = !info;
@@ -131,6 +137,16 @@ export class UI {
       el.querySelector('i').style.transform = `scaleX(${s.boss})`;
       el.querySelector('em').textContent = '第 ' + s.phase + ' 階段';
       el.dataset.phase = s.phase;
+    });
+    this.set('suck', s.suckPow == null ? -1 : Math.round(s.suckPow * 20), () => {
+      const el = $('suckMeter');
+      el.hidden = s.suckPow == null;
+      if (s.suckPow == null) return;
+      const k = Math.max(0, Math.min(1, (s.suckPow - 0.55) / 1.35));
+      $('suckNeedle').style.left = (k * 100).toFixed(1) + '%';
+      const greedy = s.suckPow > 1.3, gentle = s.suckPow < 0.85;
+      el.className = greedy ? 'greedy' : gentle ? 'gentle' : '';
+      $('suckLabel').textContent = greedy ? '貪吸！吸得快但很痛' : gentle ? '輕吸：慢慢吸、不易察覺' : '普通吸血 (前傾貪吸／後仰輕吸)';
     });
     this.placeMarker(e.marker, s.marker, true);
     this.placeMarker(e.exitMarker, s.exitMarker, false);
@@ -195,6 +211,7 @@ export class UI {
     $('rankTitle').textContent = '';
     $('resBest').textContent = '';
     $('resUnlock').innerHTML = '';
+    $('resMis').innerHTML = (r.missions || []).map((m) => `<li class="${m.done ? 'done' : ''}">${m.text}</li>`).join('');
     $('rsNext').hidden = !r.hasNext;
     this.show('result');
     // count up
