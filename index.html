@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>蚊命關天</title>
+<meta name="claude:search" content="蚊命關天 is a 3D action game where you play a mosquito sneaking through a bedroom, living room and gaming room at night to bite a human and suck blood while dodging slaps, electric rackets, bug zappers, mosquito coils, insecticide spray, geckos and spider webs. Steer by tilting an iPad or with a touch joystick, shake to dodge, pick from six mosquito species, grow as you feed, choose upgrades, and finish with a D to SSS rank. A stealth survival arcade game in a dark, moody night palette.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="蚊命關天">
+<meta name="theme-color" content="#0b0709">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Noto+Sans+TC:wght@400;700;900&family=Noto+Serif+TC:wght@900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="app">
+  <canvas id="c"></canvas>
+
+  <div id="tints">
+    <div id="tintSmoke" class="tint"></div>
+    <div id="tintSpray" class="tint"></div>
+    <div id="tintUv" class="tint"></div>
+    <div id="tintDmg" class="tint"></div>
+    <div id="vignette" class="tint"></div>
+    <div id="thermalFrame" class="tint"></div>
+  </div>
+
+  <!-- ================= HUD ================= -->
+  <div id="hud" hidden>
+    <div class="hud-tl">
+      <div id="lives"></div>
+      <div class="bar" id="hpBar"><i></i><span>生命</span></div>
+      <div class="bar small" id="stBar"><i></i><span>體力</span></div>
+    </div>
+    <div class="hud-tc">
+      <div id="timer">2:30</div>
+      <div id="bossBar" hidden><div class="bb-top"><b></b><em></em></div><div class="bar"><i></i></div></div>
+      <div id="alertBox">
+        <div id="alertLabel">熟睡中</div>
+        <div class="bar" id="alertBar"><i></i></div>
+      </div>
+    </div>
+    <div class="hud-tr">
+      <div id="score">0</div>
+      <div id="combo">×1.00</div>
+      <div class="hud-tr-btns">
+        <button id="bThermal" class="icon-btn" aria-label="熱感視覺">熱感</button>
+        <button id="bPause" class="icon-btn" aria-label="暫停">Ⅱ</button>
+      </div>
+    </div>
+    <div id="vial">
+      <div id="vialFill"></div>
+      <div id="vialMarks"><i style="bottom:25%"></i><i style="bottom:50%"></i><i style="bottom:75%"></i></div>
+      <div id="vialLabel">Lv.1</div>
+      <div id="vialPct">0%</div>
+    </div>
+
+    <div id="marker"><div class="ring"></div><span>熱點</span></div>
+    <div id="arrow"></div>
+    <div id="exitMarker"><div class="ring"></div><span>出口</span></div>
+
+    <div id="toasts"></div>
+    <div id="big"></div>
+    <div id="warn"><b></b><div class="wbar"><i></i></div></div>
+    <div id="tutorial"></div>
+    <div id="stuck"><b>搖晃 iPad 或連按「閃避」掙脫！</b><div class="wbar"><i></i></div></div>
+    <div id="shakeHint">搖晃！</div>
+    <div id="landInfo"></div>
+
+    <div id="joyZone"></div>
+    <div id="joyBase"><div id="joyKnob"></div></div>
+    <div id="controls">
+      <button id="bSkill" class="cbtn"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" /></svg><span id="skillName">技能</span></button>
+      <button id="bDodge" class="cbtn">閃避</button>
+      <button id="bBrake" class="cbtn">懸停</button>
+      <button id="bAct" class="cbtn big"><span id="actLabel">衝刺</span></button>
+    </div>
+  </div>
+
+  <!-- ================= SCREENS ================= -->
+  <section id="scr-title" class="screen">
+    <div class="title-wrap">
+      <h1 class="logo">蚊命<br>關天</h1>
+      <p class="logo-en">BLOOD&nbsp;BUZZ</p>
+      <p class="tagline">今晚，你是一隻蚊子。<br>吸飽血，活著回去。</p>
+      <div class="menu">
+        <button class="btn primary" data-go="species">開始遊戲</button>
+        <button class="btn" data-go="howto">玩法說明</button>
+        <button class="btn" data-go="settings">設定</button>
+      </div>
+      <p class="hint">建議：iPad 橫向・開啟聲音・用 Safari「加入主畫面」全螢幕遊玩</p>
+    </div>
+  </section>
+
+  <section id="scr-species" class="screen">
+    <header class="scr-head"><button class="btn ghost" data-go="title">‹ 返回</button><h2>選擇蚊種</h2><span></span></header>
+    <div class="species-info">
+      <div class="sp-tag" id="spTag">平衡型</div>
+      <h3 id="spName">家蚊</h3>
+      <div class="sp-latin" id="spLatin">Culex pipiens</div>
+      <p id="spDesc"></p>
+      <div id="spStats"></div>
+      <div class="sp-skill"><b id="spSkillName"></b><span id="spSkillDesc"></span></div>
+    </div>
+    <div class="species-strip scrollable" id="spStrip"></div>
+    <footer class="scr-foot"><button class="btn primary" id="spGo">選擇這隻</button></footer>
+  </section>
+
+  <section id="scr-stage" class="screen">
+    <header class="scr-head"><button class="btn ghost" data-go="species">‹ 返回</button><h2>選擇關卡</h2><span></span></header>
+    <div class="stage-list scrollable" id="stageList"></div>
+  </section>
+
+  <section id="scr-ready" class="screen modal">
+    <div class="panel">
+      <h2>操控方式</h2>
+      <div class="mode-pick">
+        <button class="mode" data-mode="tilt"><b>體感傾斜</b><span>傾斜 iPad 控制方向<br>搖晃 = 緊急閃避</span></button>
+        <button class="mode" data-mode="touch"><b>觸控搖桿</b><span>左手搖桿<br>右手按鈕</span></button>
+      </div>
+      <label class="row"><span>靈敏度</span><input type="range" id="rdSens" min="0.5" max="2" step="0.1" value="1"></label>
+      <label class="row check"><input type="checkbox" id="rdMic"><span>麥克風：對 iPad 吹氣 = 加速 (選用)</span></label>
+      <p class="note" id="rdNote">體感模式：以舒適的角度握住 iPad，按下開始時會以當下角度為水平。</p>
+      <div class="row-btns"><button class="btn ghost" data-go="stage">返回</button><button class="btn primary" id="rdGo">開始！</button></div>
+    </div>
+  </section>
+
+  <section id="scr-pause" class="screen modal">
+    <div class="panel">
+      <h2>暫停</h2>
+      <div class="menu">
+        <button class="btn primary" id="psResume">繼續</button>
+        <button class="btn" id="psCalib">重新校正水平</button>
+        <button class="btn" id="psRestart">重新開始本關</button>
+        <button class="btn" id="psSettings">設定</button>
+        <button class="btn ghost" id="psQuit">回主選單</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="scr-perk" class="screen modal">
+    <div class="panel wide">
+      <h2 id="perkTitle">進化！</h2>
+      <p class="sub">吸了血，身體變得更強。選擇一項能力：</p>
+      <div class="perks" id="perks"></div>
+    </div>
+  </section>
+
+  <section id="scr-result" class="screen modal">
+    <div class="panel wide result scrollable">
+      <div class="res-head">
+        <div>
+          <div class="res-stage" id="resStage"></div>
+          <h2 id="resTitle">任務完成</h2>
+          <div class="res-sp" id="resSp"></div>
+        </div>
+        <div class="rank-box"><div id="rank" class="rank">S</div><div id="rankTitle"></div></div>
+      </div>
+      <table id="resRows"></table>
+      <div class="res-total"><span>總分</span><b id="resTotal">0</b><em id="resBest"></em></div>
+      <div id="resUnlock"></div>
+      <div class="row-btns">
+        <button class="btn ghost" id="rsMenu">主選單</button>
+        <button class="btn" id="rsRetry">再挑戰</button>
+        <button class="btn primary" id="rsNext">下一關</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="scr-settings" class="screen modal">
+    <div class="panel">
+      <h2>設定</h2>
+      <label class="row"><span>操控靈敏度</span><input type="range" id="stSens" min="0.5" max="2" step="0.1"></label>
+      <label class="row check"><input type="checkbox" id="stInvert"><span>上下反轉</span></label>
+      <label class="row"><span>畫質</span>
+        <select id="stQuality"><option value="-1">自動</option><option value="0">流暢</option><option value="1">平衡</option><option value="2">極致</option></select>
+      </label>
+      <label class="row"><span>音量</span><input type="range" id="stVol" min="0" max="1" step="0.05"></label>
+      <label class="row check"><input type="checkbox" id="stMusic"><span>背景音樂</span></label>
+      <label class="row check"><input type="checkbox" id="stTut"><span>顯示新手教學</span></label>
+      <div class="row-btns"><button class="btn primary" id="stBack">完成</button></div>
+      <p class="note">畫質變更在下次進入關卡時完整生效。</p>
+    </div>
+  </section>
+
+  <section id="scr-howto" class="screen modal">
+    <div class="panel wide scrollable howto">
+      <h2>玩法說明</h2>
+      <div class="how-grid">
+        <div><b>飛行</b><p>體感：傾斜 iPad 轉向與爬升俯衝。觸控：左側拖曳搖桿。按住「衝刺」加速 (消耗體力)，按住「懸停」原地停留。</p></div>
+        <div><b>降落與吸血</b><p>飛到人類<em>露出的皮膚</em>上會自動降落。按住「吸血」開始吸。紅色光點是<em>血管熱點</em>，吸血速度 ×2。</p></div>
+        <div><b>被發現</b><p>嗡嗡聲、被看到、叮咬的痛都會讓人類警覺。頭上出現紅色 <em>!</em> 代表要出手了 — 立刻起飛！</p></div>
+        <div><b>閃避</b><p><em>搖晃 iPad</em> 或按「閃避」：瞬間側閃並短暫無敵。在攻擊命中前一刻閃開可得「驚險閃過」高分。</p></div>
+        <div><b>危險</b><p>巴掌、雙手合擊、電蚊拍、殺蟲劑噴霧、蚊香煙柱、捕蚊燈紫光吸力、電風扇強風、壁虎舌頭、蜘蛛網。</p></div>
+        <div><b>成長</b><p>吸血會讓肚子變紅變大。每吸滿 25% 進化一次，選擇新能力。但體型越大越顯眼！</p></div>
+        <div><b>熱感視覺</b><p>按「熱感」切換紅外線視角，像真正的蚊子一樣看見人類的體溫與呼出的二氧化碳。</p></div>
+        <div><b>評分</b><p>吸滿目標後飛進綠色出口逃脫。依吸血量、連擊、閃避、時間、存活評定 D · C · B · A · S · SS · SSS。</p></div>
+      </div>
+      <p class="note">鍵盤：WASD/方向鍵 飛行、空白鍵 衝刺/吸血、Shift 懸停、E 閃避、Q 技能、T 熱感、C 校正、Esc 暫停</p>
+      <div class="row-btns"><button class="btn primary" data-go="back">了解！</button></div>
+    </div>
+  </section>
+
+  <div id="loading"><div class="ld-mos"></div><p id="ldText">載入中…</p></div>
+  <div id="rotateHint"><p>轉成橫向更好玩</p><button class="btn ghost" id="rotOk">知道了</button></div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
