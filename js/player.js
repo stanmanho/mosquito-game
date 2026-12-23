@@ -61,6 +61,7 @@ export class Player {
     this.pitch = Math.asin(clamp(d.y, -1, 1));
     this.speed = 0.8 * boost;
     this.ext.addScaledVector(n, 0.9 * boost);
+    if (L.itchy && !this.dead) L.human.itch(L.col, L.localPos, L.localN);
     this.state = 'fly';
     this.landed = null;
     this.sucking = false;
@@ -145,6 +146,7 @@ export class Player {
         const painMul = painless ? 0 : m.numb / Math.sqrt(st.stealth) * (hot > 1 ? 1.2 : 1) * Math.pow(this.suckPow, 1.8);
         if (this.suckPow > 1.3) g.greedyGain(gained);
         L.human.onBite(L.col, dt, painMul);
+        if (this.skillOn && this.sp.skill.id === 'itch' && !L.itchy) { L.itchy = true; g.ui.toast('注入奇癢毒液…離開後他就會開始抓癢', 'skill'); }
         if (m.regen) this.hp = Math.min(this.maxHp, this.hp + m.regen * dt);
         g.onSuck(gained, L);
       }
@@ -191,7 +193,7 @@ export class Player {
     }
     // wind & external
     const wind = g.hazards.windAt(this.pos);
-    this.vel.addScaledVector(wind, 0.8);
+    this.vel.addScaledVector(wind, this.sp.tiny ? 1.4 : 0.8);
     this.vel.add(this.ext);
     this.ext.multiplyScalar(Math.exp(-3.2 * dt));
     this.pos.addScaledVector(this.vel, dt);

@@ -122,6 +122,7 @@ export class AudioEngine {
       case 'whir': this._noise(0.35, { f0: 150, f1: 400, q: 6, gain: 0.5, attack: 0.05 }); this._tone(90, 0.3, { type: 'sawtooth', gain: 0.12 }); break;
       case 'croak': this._tone(160, 0.12, { type: 'sawtooth', gain: 0.25, f1: 110 }); this._tone(150, 0.1, { type: 'sawtooth', gain: 0.2, f1: 100, when: 0.14 }); break;
       case 'boss': this._tone(55, 1.2, { type: 'sawtooth', gain: 0.35, attack: 0.05 }); this._tone(82, 1.2, { type: 'sawtooth', gain: 0.2, attack: 0.05 }); this._noise(0.8, { type: 'lowpass', f0: 300, gain: 0.5 }); break;
+      case 'scratch': this._noise(0.09, { f0: 2200, f1: 1200, q: 2, gain: 0.22 }); break;
       case 'click': this._noise(0.02, { type: 'highpass', f0: 3000, gain: 0.08, bus: this.ambBus }); break;
     }
   }

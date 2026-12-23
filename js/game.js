@@ -108,10 +108,10 @@ export class Game {
   }
 
   loadSave() {
-    const def = { best: {}, unlocked: ['culex', 'albopictus', 'anopheles'], cleared: [], settings: { sens: 1, invert: false, quality: -1, volume: 0.8, music: true, tutorial: true }, plays: 0 };
+    const def = { best: {}, unlocked: ['culex', 'albopictus', 'anopheles', 'midge'], cleared: [], settings: { sens: 1, invert: false, quality: -1, volume: 0.8, music: true, tutorial: true }, plays: 0 };
     try {
       const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
-      if (s) return { ...def, ...s, settings: { ...def.settings, ...(s.settings || {}) } };
+      if (s) { const r = { ...def, ...s, settings: { ...def.settings, ...(s.settings || {}) } }; for (const id of def.unlocked) if (!r.unlocked.includes(id)) r.unlocked.push(id); return r; }
     } catch {}
     return def;
   }
@@ -338,6 +338,13 @@ export class Game {
     const before = Math.floor(this.mis.greedy);
     this.mis.greedy += v;
     if (Math.floor(this.mis.greedy) !== before) this.checkMissions();
+  }
+  onItch(h, at) {
+    if (this.state !== 'playing') return;
+    this.score.blood += 150;
+    this.score.itch = (this.score.itch || 0) + 1;
+    this.ui.toast('他癢到抓狂！+150｜3.5 秒內不會攻擊', 'combo');
+    this.fx.puff(at, 0xc8ff5a, 8);
   }
   onSelfSlap(h, at) {
     this.mis.selfslap++;

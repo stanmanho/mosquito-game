@@ -226,7 +226,7 @@ export class Human {
     this.spray = buildSprayCan(); this.spray.visible = false; B.haL.add(this.spray); this.spray.position.y = -0.05;
 
     // status icon
-    this.iconTex = { z: Tex.label('Zzz', '#9cc9ff'), q: Tex.label('?', '#ffd54a'), e: Tex.label('!', '#ff3048'), x: Tex.label('痛!', '#ff9a3a') };
+    this.iconTex = { z: Tex.label('Zzz', '#9cc9ff'), q: Tex.label('?', '#ffd54a'), e: Tex.label('!', '#ff3048'), x: Tex.label('痛!', '#ff9a3a'), i: Tex.label('好癢!', '#c8ff5a') };
     this.icon = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.iconTex.z, depthTest: false, transparent: true }));
     this.icon.scale.set(0.22, 0.11, 1);
     this.icon.renderOrder = 10;
@@ -402,6 +402,21 @@ export class Human {
     g.onSelfSlap(this, at);
   }
 
+  // Midge venom: once the player leaves, the bitten spot itches like crazy.
+  itch(col, local, localN) {
+    this.itchQ = { col, local: local.clone(), n: localN.clone(), delay: 0.35 };
+  }
+  startItch() {
+    const q = this.itchQ; this.itchQ = null;
+    const w = q.col.bone.localToWorld(q.local.clone());
+    let arm = this.pickArm(w);
+    if (q.col.side === arm && (q.col.part === 'hand' || q.col.part === 'forearm' || q.col.part === 'upperArm')) arm = arm === 'L' ? 'R' : 'L';
+    this.itchT = 3.5; this.itchArm = arm; this.itchSpot = q;
+    this.pain = 0;
+    this.alert = Math.max(5, this.alert - 25);
+    this.game.onItch?.(this, w);
+  }
+
   // --- actions
   startAction(a) {
     this.action = a;
@@ -471,8 +486,14 @@ export class Human {
       this.awakeTimer = 12; g.onHumanWake?.();
     }
 
-    if (this.stunT > 0) {
-      this.stunT -= dt;
+    if (this.itchQ && !this.action && (this.itchQ.delay -= dt) <= 0) this.startItch();
+    if (this.itchT > 0) {
+      this.itchT -= dt; this.pain = 0;
+      this.alert = Math.max(5, this.alert - 8 * dt);
+      this.actionCd = Math.max(this.actionCd, 0.3);
+    }
+    if (this.stunT > 0 || this.itchT > 0) {
+      if (this.stunT > 0) this.stunT -= dt;
       this.actionCd = Math.max(this.actionCd, 0.3);
     } else this.locomote(dt, player);
     // ---- decide
@@ -490,6 +511,7 @@ export class Human {
         rest.y += Math.sin(this.t * 0.9 + (s === 'L' ? 0 : 2)) * 0.004;
         this.armCur[s].lerp(rest, 1 - Math.exp(-5 * dt));
       }
+      if (this.itchT > 0) this.scratch(dt);
     }
     if (!this.action || this.action.type !== 'stomp') for (const s of ['L', 'R']) this.legOff[s].multiplyScalar(Math.exp(-6 * dt));
     this.solveLimbs(dt);
@@ -502,6 +524,7 @@ export class Human {
     let k = this.awake ? (this.alert > 60 || this.action ? 'e' : this.alert > 30 ? 'q' : null) : (this.alert > 55 ? 'q' : 'z');
     if (this.action && this.action.windup && this.action.phase === 'windup') k = 'e';
     if (this.stunT > 0) { k = 'x'; this.b.head.rotateZ(Math.sin(this.t * 14) * 0.03); }
+    else if (this.itchT > 0) { k = 'i'; this.b.head.rotateZ(Math.sin(this.t * 9) * 0.04); }
     this.icon.visible = !!k;
     if (k) {
       this.icon.material.map = this.iconTex[k];
@@ -509,6 +532,23 @@ export class Human {
       this.icon.scale.set(s * 2, s, 1);
       if (k === 'z') this.icon.position.y += Math.sin(this.t * 1.5) * 0.03;
     }
+  }
+
+  // frantic scratching of the itchy spot
+  scratch(dt) {
+    const q = this.itchSpot, s = this.itchArm;
+    const bone = q.col.bone;
+    const w = bone.localToWorld(q.local.clone());
+    const n = q.n.clone().transformDirection(bone.matrixWorld);
+    const tan = _v.crossVectors(n, Math.abs(n.y) > 0.9 ? V(1, 0, 0) : V(0, 1, 0)).normalize();
+    w.addScaledVector(n, 0.03 + 0.012 * (0.5 + 0.5 * Math.sin(this.t * 44)));
+    w.addScaledVector(tan, Math.sin(this.t * 22) * 0.03);
+    const sh = this.shoulderPos(s, V());
+    const R = ARM.L1 + ARM.L2 + ARM.HAND;
+    if (w.distanceTo(sh) > R * 0.98) w.sub(sh).setLength(R * 0.98).add(sh);
+    this.armCur[s].lerp(w, 1 - Math.exp(-18 * dt));
+    this._scrT = (this._scrT || 0) + dt;
+    if (this._scrT > 0.18) { this._scrT = 0; this.game.audio.sfx('scratch'); }
   }
 
   decide(player) {
@@ -703,7 +743,7 @@ export class Human {
         a.resolved = true;
         const hp = this.handPos(s, V());
         const dist = hp.distanceTo(player.pos);
-        const hitR = 0.085 + player.radius;
+        const hitR = (player.sp.tiny ? 0.06 : 0.085) + player.radius;
         const onSpot = player.landed && player.landed.human === this && player.pos.distanceTo(a.target) < 0.06;
         g.audio.sfx('slap');
         g.fx.dust(a.target);
@@ -740,7 +780,7 @@ export class Human {
         g.audio.sfx('clap');
         g.shakeCam(0.2);
         const d = a.target.distanceTo(player.pos);
-        if (d < 0.1 + player.radius && !player.dead) g.hitPlayer(75, 'clap', a.target);
+        if (d < (player.sp.tiny ? 0.07 : 0.1) + player.radius && !player.dead) g.hitPlayer(75, 'clap', a.target);
         else if (a.onBody && !player.dead) this.selfSlap(a.target);
         else if (d < 0.3) g.nearMiss(a.target);
       } else if (a.t < a.windup + a.strike + a.recover) {

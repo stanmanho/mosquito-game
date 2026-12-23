@@ -155,7 +155,7 @@ function renderSpecies() {
   const rows = [['速度', st.speed / 1.3], ['靈活', st.agility / 1.4], ['生命', st.hp / 170], ['隱匿', st.stealth / 1.6], ['吸血', st.suck / 1.6], ['體型', st.size / 1.5]];
   $('spStats').innerHTML = rows.map(([n, v]) => `<div class="stat"><span>${n}</span><div class="sb"><i style="width:${Math.round(Math.min(1, v) * 100)}%"></i></div></div>`).join('');
   $('spSkillName').textContent = '技能：' + sp.skill.name;
-  $('spSkillDesc').textContent = sp.skill.desc;
+  $('spSkillDesc').textContent = sp.skill.desc + (sp.passive ? '　' + sp.passive : '');
   $('spGo').disabled = !unlocked;
   game.setShowcase(spIdx);
 }

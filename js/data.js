@@ -22,6 +22,14 @@ export const SPECIES = [
     skill: { id: 'numb', name: '麻醉注射', cd: 14, dur: 6, desc: '6 秒內叮咬完全不痛。' },
   },
   {
+    id: 'midge', name: '小黑蚊', latin: 'Forcipomyia taiwana', tag: '微型奇癢',
+    desc: '只有芝麻大的黑色駝背小蟲。小到很難被看見、更難被拍中，但飛不快、怕風，一口吸得少。被牠叮過的地方會癢到抓狂。',
+    body: 0x0d0d10, accent: 0x6a6a74, stripe: null, wingSpots: false, midge: true, tiny: true,
+    stats: { speed: 0.9, agility: 1.45, hp: 80, stealth: 1.45, suck: 0.85, size: 0.62 },
+    skill: { id: 'itch', name: '奇癢毒液', cd: 13, dur: 7, desc: '7 秒內叮過的地方會奇癢無比：你一離開，人類就停下所有動作狂抓癢 3.5 秒，警戒大降。' },
+    passive: '被動：手掌難以拍中（判定範圍 −30%），但風會把你吹得更遠。',
+  },
+  {
     id: 'aegypti', name: '埃及斑蚊', latin: 'Aedes aegypti', tag: '吸血狂',
     desc: '背上有銀色豎琴紋。吸血速度驚人，貪得無厭。',
     body: 0x1e1a1a, accent: 0xd9d9d9, stripe: 0xd9d9d9, wingSpots: false, lyre: true,

@@ -153,7 +153,7 @@ export function buildMosquito(sp) {
   const wingTex = Tex.wing();
   const wingMat = new THREE.MeshBasicMaterial({
     map: wingTex, transparent: true, side: THREE.DoubleSide, depthWrite: false, opacity: 0.9,
-    color: sp.wingSpots ? 0xd8c8b0 : 0xffffff,
+    color: sp.wingSpots ? 0xd8c8b0 : sp.midge ? 0x8c8c98 : 0xffffff,
   });
   const blurMat = new THREE.MeshBasicMaterial({ color: 0xdde6ff, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false });
   const wings = [];
@@ -176,6 +176,22 @@ export function buildMosquito(sp) {
     h.scale.set(0.4 * S, 0.4 * S, 0.4 * S);
     h.position.set(sx * 2.2 * S, 2.6 * S, 2.6 * S);
     body.add(h);
+  }
+
+  // biting midge: hunched thorax, short proboscis/legs/abdomen, broad rounded wings
+  if (sp.midge) {
+    thorax.scale.set(4.0 * S, 4.6 * S, 4.4 * S); thorax.position.y = 1.5 * S;
+    const hump = new THREE.Mesh(sph, dark); hump.scale.set(3.0 * S, 2.4 * S, 3.0 * S); hump.position.set(0, 4.0 * S, -1.2 * S); body.add(hump);
+    head.position.set(0, -1.2 * S, -4.4 * S); head.scale.setScalar(0.95);
+    prob.scale.set(1, 1, 0.28);
+    head.children.forEach((c) => { if (c.isGroup && c !== prob) c.scale.setScalar(0.65); });
+    abd.scale.set(1.05, 1.0, 0.62); abd.position.z = 2.8 * S;
+    for (const L of legs) L.hip.scale.setScalar(0.62);
+    for (const w of wings) {
+      w.pivot.children[0].scale.set(1.9, 0.72, 1);
+      w.pivot.position.y = 4.4 * S;
+      w.blur.scale.setScalar(0.75); w.blur.position.y = 4.4 * S;
+    }
   }
 
   root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.userData.noThermal = false; } });
