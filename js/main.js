@@ -1,12 +1,11 @@
 import { UI } from './ui.js';
 import { Game } from './game.js';
 import { SPECIES, STAGES, MISSIONS, MISSION_TEXT, RANKS } from './data.js';
-import { Faces } from './faces.js';
-import { initFaceEditor } from './faceEditor.js';
+import { Faces, FAMILY, KIDS } from './faces.js';
 
 const $ = (id) => document.getElementById(id);
 const ui = new UI();
-let game, faceEd;
+let game;
 let spIdx = 0, stIdx = 0;
 let mode = ('ontouchstart' in window && window.DeviceOrientationEvent) ? 'tilt' : 'touch';
 const params = new URLSearchParams(location.search);
@@ -20,8 +19,7 @@ async function boot() {
     return;
   }
   window.__game = game;
-  await Faces.load().catch((e) => console.warn('faces', e));
-  faceEd = initFaceEditor(game);
+  Faces.kid = KIDS.includes(game.save.face) ? game.save.face : null;
   const hot = window.claude?.hot;
   if (hot) {
     hot.snapshot?.(() => ({ save: game.save }));
@@ -131,7 +129,6 @@ function go(name) {
   if (name === 'stage') renderStages();
   if (name === 'ready') syncReady();
   if (name === 'settings') syncSettings();
-  if (name === 'faces') faceEd.open(); else if (ui.screen === 'faces') faceEd.close();
   if (name === 'title' && game.state !== 'title') game.showAttract(stIdx, spIdx);
   ui.show(name);
 }
@@ -161,6 +158,20 @@ function renderSpecies() {
   $('spStats').innerHTML = rows.map(([n, v]) => `<div class="stat"><span>${n}</span><div class="sb"><i style="width:${Math.round(Math.min(1, v) * 100)}%"></i></div></div>`).join('');
   $('spSkillName').textContent = '技能：' + sp.skill.name;
   $('spSkillDesc').textContent = sp.skill.desc + (sp.passive ? '　' + sp.passive : '');
+  // face on the mosquito: the kids can ride along (台灣媽蚊 always wears mom's face)
+  const fr = $('spFace');
+  fr.innerHTML = '<span>蚊子的臉</span>';
+  if (sp.face) fr.insertAdjacentHTML('beforeend', `<button class="fz-chip on" disabled>${FAMILY[sp.face].name}</button>`);
+  else for (const id of [null, ...KIDS]) {
+    const c = document.createElement('button');
+    c.className = 'fz-chip' + (Faces.kid === id ? ' on' : '');
+    c.textContent = id ? FAMILY[id].name : '原本';
+    c.addEventListener('click', () => {
+      Faces.kid = id; game.save.face = id; game.writeSave();
+      game.audio.sfx('ui'); renderSpecies();
+    });
+    fr.appendChild(c);
+  }
   $('spGo').disabled = !unlocked;
   game.setShowcase(spIdx);
 }

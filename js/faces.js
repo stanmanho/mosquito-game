@@ -1,211 +1,289 @@
 import * as THREE from 'three';
 
-// "惡搞換臉": photos of the player's own faces mapped onto humans / the mosquito.
-// Everything stays on this device (localStorage); nothing is uploaded.
-const KEY = 'mosq_faces_v1';
-const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
-
-export const SLOTS = [
-  { id: 'mosquito', name: '蚊子', desc: '你操控的蚊子' },
-  { id: 'h1', name: '人類 1', desc: '每一關的主角' },
-  { id: 'h2', name: '人類 2', desc: '有兩個人的關卡' },
-  { id: 'boss', name: '魔王', desc: '魔王關的阿傑' },
-  { id: 'queen', name: '女王', desc: '蜻蜓女王' },
-];
-
-// Face layout in human head space (metres). The crop maps x∈[-W,W], y∈[Y0,Y1];
-// eye line at EY and mouth at MY so features land where the head's features were.
+// 全家出動: hand-painted cartoon look-alikes of the family (no photos — everything is drawn in code).
+// Face texture maps head space x∈[-W,W], y∈[Y0,Y1] (metres, human head); eyes at EY, mouth at MY.
 export const FACE = { W: 0.085, Y0: -0.012, Y1: 0.188, EY: 0.127, MY: 0.056 };
-export const CROP_W = 384;
-export const CROP_H = Math.round(CROP_W * (FACE.Y1 - FACE.Y0) / (2 * FACE.W));
+const CW = 512, CH = Math.round(CW * (FACE.Y1 - FACE.Y0) / (2 * FACE.W));
 
-const texCache = new Map();
+export const FAMILY = {
+  charlie: { name: '查理', skin: '#e9bd98', hair: 0x17110d, style: 'spiky', eyes: 'happy', brow: 'straight', mouth: 'grin', blush: 0.22 },
+  didi: { name: '小弟', skin: '#efc5a3', hair: 0x1a130f, style: 'fringe', eyes: 'down', brow: 'soft', mouth: 'small', blush: 0.3 },
+  mom: { name: '媽媽', skin: '#f2cdb3', hair: 0x24170f, style: 'long', eyes: 'almond', brow: 'arch', mouth: 'lips', blush: 0.26, lashes: true },
+  dad: { name: '爸爸', skin: '#e8bfa0', hair: 0x2a2421, style: 'buzz', eyes: 'squint', brow: 'thick', mouth: 'wide', blush: 0.08, },
+};
+export const KIDS = ['charlie', 'didi'];
+const ROLE = { boss: 'dad', queen: 'mom' };
 
 export const Faces = {
-  data: { faces: [], assign: {} },
-  tex: new Map(), // face id -> THREE.Texture
-  load() {
-    try {
-      const d = JSON.parse(localStorage.getItem(KEY) || 'null');
-      if (d && Array.isArray(d.faces)) this.data = { faces: d.faces, assign: d.assign || {} };
-    } catch {}
-    return Promise.all(this.data.faces.map((f) => this.makeTex(f)));
+  kid: null, // face on the player's mosquito: 'charlie' | 'didi' | null
+  tex: new Map(),
+  byId(id) {
+    const f = FAMILY[id];
+    if (!f) return null;
+    let t = this.tex.get(id);
+    if (!t) { t = paintFace(f); this.tex.set(id, t); }
+    return { id, ...f, tex: t };
   },
-  save() {
-    try { localStorage.setItem(KEY, JSON.stringify(this.data)); return true; } catch { return false; }
-  },
-  async makeTex(f) {
-    const img = await loadImage(f.url);
-    const c = document.createElement('canvas');
-    c.width = CROP_W; c.height = CROP_H;
-    const g = c.getContext('2d');
-    g.drawImage(img, 0, 0, CROP_W, CROP_H);
-    applyMask(g);
-    const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 4;
-    this.tex.set(f.id, t);
-    return t;
-  },
-  face(id) { return this.data.faces.find((f) => f.id === id); },
-  get(slot) {
-    let id = this.data.assign[slot];
-    if (!id && slot === 'boss') id = this.data.assign.h1;
-    const f = id && this.face(id);
-    if (!f || !this.tex.get(id)) return null;
-    return { id, tex: this.tex.get(id), skin: f.skin };
-  },
-  async add(face) {
-    this.data.faces.push(face);
-    await this.makeTex(face);
-    if (!this.save()) { this.remove(face.id); throw new Error('storage'); }
-  },
-  async update(id, url, skin) {
-    const f = this.face(id); if (!f) return;
-    f.url = url; f.skin = skin;
-    await this.makeTex(f);
-    this.save();
-  },
-  remove(id) {
-    this.data.faces = this.data.faces.filter((f) => f.id !== id);
-    for (const k in this.data.assign) if (this.data.assign[k] === id) delete this.data.assign[k];
-    this.tex.get(id)?.dispose(); this.tex.delete(id);
-    this.save();
-  },
-  clear() { for (const f of [...this.data.faces]) this.remove(f.id); this.data.assign = {}; this.save(); },
-  setSlot(slot, id) {
-    if (this.data.assign[slot] === id) delete this.data.assign[slot];
-    else this.data.assign[slot] = id;
-    this.save();
-  },
+  get(slot) { return this.byId(slot === 'mosquito' ? this.kid : ROLE[slot]); },
 };
 
-function loadImage(url) {
-  return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
-}
+// ---------- painting ----------
+const K = CW / (2 * FACE.W);
+const X = (x) => (x + FACE.W) * K;
+const Y = (y) => (FACE.Y1 - y) * K;
+const L = (m) => m * K; // metres -> px
 
-// Soft oval: feathered so the photo blends into the skin around it.
-function applyMask(g) {
-  const k = CROP_W / (2 * FACE.W);
-  const em = FACE.EY - FACE.MY;
-  const top = FACE.EY + em * 0.75, bot = FACE.MY - em * 0.88;
-  const cy = (FACE.Y1 - (top + bot) / 2) * k;
-  const ry = ((top - bot) / 2) * k;
-  const rx = em * 0.93 * k;
-  g.save();
-  g.globalCompositeOperation = 'destination-in';
-  g.translate(CROP_W / 2, cy);
-  g.scale(rx / ry, 1);
-  const grad = g.createRadialGradient(0, 0, ry * 0.7, 0, 0, ry);
-  grad.addColorStop(0, 'rgba(0,0,0,1)');
-  grad.addColorStop(0.45, 'rgba(0,0,0,0.85)');
-  grad.addColorStop(0.8, 'rgba(0,0,0,0.25)');
-  grad.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = grad;
-  g.fillRect(-ry * 2, -ry * 2, ry * 4, ry * 4);
-  g.restore();
-}
+function hex(n) { return '#' + n.toString(16).padStart(6, '0'); }
+function shade(css, k) { const c = new THREE.Color(css); c.multiplyScalar(k); return '#' + c.getHexString(); }
 
-// --- crop a face out of a photo. face = { cx, cy, s, a } in image pixels:
-// (cx,cy) midpoint of eyes and mouth, s eye-to-mouth distance, a head tilt (radians).
-export function cropFace(img, face) {
+function paintFace(f) {
   const c = document.createElement('canvas');
-  c.width = CROP_W; c.height = CROP_H;
+  c.width = CW; c.height = CH;
   const g = c.getContext('2d');
-  const k = CROP_W / (2 * FACE.W);
-  const em = FACE.EY - FACE.MY;
-  const sc = (em * k) / face.s;
-  const midY = (FACE.Y1 - (FACE.EY + FACE.MY) / 2) * k;
-  g.fillStyle = '#000'; g.fillRect(0, 0, CROP_W, CROP_H);
-  g.translate(CROP_W / 2, midY);
-  g.scale(sc, sc);
-  g.rotate(-face.a);
-  g.translate(-face.cx, -face.cy);
-  g.drawImage(img, 0, 0);
-  g.setTransform(1, 0, 0, 1, 0, 0);
-  // skin tone from cheeks + forehead
-  const px = (y, x) => g.getImageData(Math.round(CROP_W / 2 + x * k), Math.round((FACE.Y1 - y) * k), 6, 6).data;
-  let r = 0, gg = 0, b = 0, n = 0;
-  for (const [y, x] of [[FACE.MY + em * 0.45, -em * 0.62], [FACE.MY + em * 0.45, em * 0.62], [FACE.EY + em * 0.55, 0], [FACE.MY + em * 0.3, -em * 0.45], [FACE.MY + em * 0.3, em * 0.45]]) {
-    const d = px(y, x);
-    for (let i = 0; i < d.length; i += 4) {
-      const l = d[i] + d[i + 1] + d[i + 2];
-      if (l < 120 || l > 735) continue; // skip shadows / glare
-      r += d[i]; gg += d[i + 1]; b += d[i + 2]; n++;
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  const ey = FACE.EY, my = FACE.MY;
+
+  // smooth skin base (feathered) so the head's seams don't show through
+  g.save();
+  g.translate(X(0), Y(0.082)); g.scale(0.86, 1);
+  const base = g.createRadialGradient(0, 0, 0, 0, 0, L(0.085));
+  const sk = new THREE.Color(f.skin);
+  const rgba = (a) => `rgba(${Math.round(sk.r * 255)},${Math.round(sk.g * 255)},${Math.round(sk.b * 255)},${a})`;
+  base.addColorStop(0, rgba(0.95)); base.addColorStop(0.6, rgba(0.85)); base.addColorStop(0.85, rgba(0.35)); base.addColorStop(1, rgba(0));
+  g.fillStyle = base; g.fillRect(-L(0.1), -L(0.1), L(0.2), L(0.2));
+  g.restore();
+  // soft cheek blush + under-brow shading
+  for (const sx of [-1, 1]) {
+    radial(g, X(sx * 0.046), Y(0.088), L(0.024), `rgba(240,110,110,${f.blush})`);
+    radial(g, X(sx * 0.034), Y(ey + 0.012), L(0.02), 'rgba(120,60,40,0.10)');
+  }
+  // nose: soft shading, alar curves, nostrils, bridge highlight
+  radial(g, X(0), Y(0.094), L(0.016), 'rgba(140,70,50,0.13)');
+  g.fillStyle = 'rgba(255,240,230,0.14)';
+  ell(g, X(0.002), Y(0.104), L(0.003), L(0.008)); g.fill();
+  g.strokeStyle = 'rgba(130,65,50,0.4)'; g.lineWidth = L(0.002);
+  for (const sx of [-1, 1]) {
+    g.beginPath();
+    if (sx > 0) g.arc(X(0.008), Y(0.088), L(0.0045), -1.75, 1.3);
+    else g.arc(X(-0.008), Y(0.088), L(0.0045), 1.84, 4.89);
+    g.stroke();
+  }
+  g.fillStyle = 'rgba(80,35,30,0.45)';
+  for (const sx of [-1, 1]) { ell(g, X(sx * 0.0068), Y(0.0858), L(0.0032), L(0.0018)); g.fill(); }
+
+  // eyes + brows + mouth
+  for (const sx of [-1, 1]) {
+    drawEye(g, f, sx * 0.035, ey, sx);
+    drawBrow(g, f, sx * 0.037, ey + 0.026, sx, hex(f.hair));
+  }
+  drawMouth(g, f, my);
+  if (f.mouth === 'wide') {
+    g.strokeStyle = 'rgba(120,60,45,0.15)'; g.lineWidth = L(0.0022);
+    for (const sx of [-1, 1]) {
+      g.beginPath(); g.moveTo(X(sx * 0.018), Y(0.088)); g.quadraticCurveTo(X(sx * 0.031), Y(0.07), X(sx * 0.029), Y(my - 0.004)); g.stroke();
     }
   }
-  let skin = '#e8bfa0';
-  if (n > 10) {
-    const col = new THREE.Color(r / n / 255, gg / n / 255, b / n / 255);
-    const hsl = {}; col.getHSL(hsl);
-    col.setHSL(hsl.h, Math.min(0.55, hsl.s), Math.min(0.82, Math.max(0.45, hsl.l * 1.05)));
-    skin = '#' + col.getHexString();
-  }
-  return { url: c.toDataURL('image/jpeg', 0.9), skin, canvas: c };
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
 }
 
-// --- face detection (MediaPipe, runs locally in the browser)
-let detectorP = null;
-function getDetector() {
-  return (detectorP ||= (async () => {
-    const { FilesetResolver, FaceDetector } = await import(`${MP}/vision_bundle.mjs`);
-    const fs = await FilesetResolver.forVisionTasks(`${MP}/wasm`);
-    return FaceDetector.createFromOptions(fs, {
-      baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite', delegate: 'CPU' },
-      runningMode: 'IMAGE', minDetectionConfidence: 0.5,
-    });
-  })().catch((e) => { detectorP = null; throw e; }));
+function radial(g, x, y, r, col) {
+  const gr = g.createRadialGradient(x, y, 0, x, y, r);
+  gr.addColorStop(0, col); gr.addColorStop(1, col.replace(/[\d.]+\)$/, '0)'));
+  g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
 }
+function ell(g, x, y, rx, ry) { g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); }
 
-// The short-range model looks at a 128px input, so scan the photo whole and in overlapping tiles.
-export async function detectFaces(img) {
-  const det = await getDetector();
-  const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
-  const found = [];
-  const tile = document.createElement('canvas');
-  const run = (x0, y0, tw, th) => {
-    const side = Math.max(tw, th);
-    const scale = Math.min(1, 640 / side);
-    tile.width = Math.round(tw * scale); tile.height = Math.round(th * scale);
-    const g = tile.getContext('2d');
-    g.drawImage(img, x0, y0, tw, th, 0, 0, tile.width, tile.height);
-    const r = det.detect(tile);
-    for (const d of r.detections || []) {
-      const kp = d.keypoints || [];
-      if (kp.length < 4) continue;
-      const P = (i) => ({ x: x0 + kp[i].x * tw, y: y0 + kp[i].y * th });
-      const e1 = P(0), e2 = P(1), m = P(3);
-      const E = { x: (e1.x + e2.x) / 2, y: (e1.y + e2.y) / 2 };
-      const dx = m.x - E.x, dy = m.y - E.y;
-      const s = Math.hypot(dx, dy);
-      if (s < 8) continue;
-      // tilt from the eye line (more stable than eye→mouth)
-      let ex = e2.x - e1.x, ey = e2.y - e1.y;
-      if (ex < 0) { ex = -ex; ey = -ey; }
-      found.push({ cx: (E.x + m.x) / 2, cy: (E.y + m.y) / 2, s, a: Math.atan2(ey, ex), score: d.categories?.[0]?.score ?? 0.5, eyeR: Math.hypot(ex, ey) / s });
-    }
+const EYES = {
+  almond: { w: 0.0135, top: 0.0105, bot: 0.006, lift: 0.0022, iris: 0.0062, look: [0, 0] },
+  happy: { w: 0.0125, top: 0.0072, bot: 0.0012, lift: 0.0012, iris: 0.006, look: [0, -0.001] },
+  down: { w: 0.0125, top: 0.0035, bot: 0.0045, lift: -0.0008, iris: 0.006, look: [-0.002, -0.0025] },
+  squint: { w: 0.0135, top: 0.0055, bot: 0.0014, lift: 0.0015, iris: 0.0058, look: [0, -0.0006] },
+};
+
+function drawEye(g, f, cx, cy, sx) {
+  const type = f.eyes, P0 = EYES[type], P = { ...P0, w: P0.w * 1.12, top: P0.top * 1.12, bot: P0.bot * 1.12, iris: P0.iris * 1.12 };
+  const smile = type === 'happy' || type === 'squint'; // lower lid curves upward
+  const x0 = X(cx) - L(P.w), x1 = X(cx) + L(P.w);
+  const y0 = Y(cy + (sx > 0 ? 0 : P.lift)), y1 = Y(cy + (sx > 0 ? P.lift : 0)); // outer corner lifted
+  const hw = L(P.w) * 0.45;
+  const upper = () => { g.moveTo(x0, y0); g.bezierCurveTo(x0 + hw, y0 - L(P.top) * 1.3, x1 - hw, y1 - L(P.top) * 1.3, x1, y1); };
+  const lowerK = smile ? -1.5 : 1.3;
+  const path = () => {
+    g.beginPath(); upper();
+    g.bezierCurveTo(x1 - hw, y1 + L(P.bot) * lowerK, x0 + hw, y0 + L(P.bot) * lowerK, x0, y0);
+    g.closePath();
   };
-  run(0, 0, W, H);
-  for (const n of [2, 3]) {
-    const tw = W / n * 1.5, th = H / n * 1.5;
-    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
-      const x0 = Math.max(0, Math.min(W - tw, (W / n) * i - (tw - W / n) / 2));
-      const y0 = Math.max(0, Math.min(H - th, (H / n) * j - (th - H / n) / 2));
-      run(x0, y0, Math.min(tw, W), Math.min(th, H));
+  path(); g.fillStyle = '#f6f1ea'; g.fill();
+  g.save(); path(); g.clip();
+  const ix = X(cx + P.look[0]), iy = Y(cy + 0.0015 + P.look[1]);
+  const gr = g.createRadialGradient(ix, iy, 0, ix, iy, L(P.iris));
+  gr.addColorStop(0, '#5a3a24'); gr.addColorStop(0.7, '#2e1c12'); gr.addColorStop(1, '#140b07');
+  g.fillStyle = gr; ell(g, ix, iy, L(P.iris), L(P.iris)); g.fill();
+  g.fillStyle = '#080404'; ell(g, ix, iy, L(P.iris * 0.45), L(P.iris * 0.45)); g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.9)'; ell(g, ix - L(0.0022), iy - L(0.0022), L(0.0017), L(0.0017)); g.fill();
+  g.fillStyle = 'rgba(80,40,30,0.25)'; g.fillRect(x0, Math.min(y0, y1) - L(0.02), x1 - x0, L(0.0185));
+  g.restore();
+  // upper lid line
+  g.strokeStyle = '#1a0f0b'; g.lineWidth = L(type === 'almond' ? 0.0032 : 0.0028);
+  g.beginPath(); upper(); g.stroke();
+  const ox = sx > 0 ? x1 : x0, oy = sx > 0 ? y1 : y0;
+  if (f.lashes) {
+    g.lineWidth = L(0.0022);
+    for (let i = 0; i < 3; i++) {
+      g.beginPath(); g.moveTo(ox - sx * L(0.002 + i * 0.003), oy - L(0.002 + i * 0.0018));
+      g.lineTo(ox + sx * L(0.003 - i * 0.0012), oy - L(0.0065 + i * 0.0016)); g.stroke();
+    }
+    radial(g, X(cx), Y(cy + 0.008), L(0.014), 'rgba(190,110,110,0.16)');
+  }
+  if (type === 'down') {
+    g.lineWidth = L(0.0016);
+    for (let i = 1; i < 5; i++) {
+      const tt = i / 5, xx = x0 + (x1 - x0) * tt, yy = y0 + (y1 - y0) * tt - L(P.top) * 1.3 * 0.75 * Math.sin(Math.PI * tt);
+      g.beginPath(); g.moveTo(xx, yy); g.lineTo(xx + sx * L(0.001), yy + L(0.0035)); g.stroke();
     }
   }
-  // merge duplicates: keep the highest-scoring, average nearby hits
-  found.sort((a, b) => b.score - a.score);
-  const out = [];
-  for (const f of found) {
-    const o = out.find((q) => Math.hypot(q.cx - f.cx, q.cy - f.cy) < Math.max(q.s, f.s) * 1.2);
-    if (o) { o.n++; o.cx += (f.cx - o.cx) / o.n; o.cy += (f.cy - o.cy) / o.n; o.s += (f.s - o.s) / o.n; }
-    else out.push({ ...f, n: 1 });
+  // lower lid
+  g.strokeStyle = 'rgba(90,45,35,0.45)'; g.lineWidth = L(0.0014);
+  const lk = smile ? L(0.0016) : 0;
+  g.beginPath(); g.moveTo(x0 + L(0.002), y0);
+  g.bezierCurveTo(x0 + hw, y0 + L(P.bot) * lowerK + lk, x1 - hw, y1 + L(P.bot) * lowerK + lk, x1 - L(0.002), y1);
+  g.stroke();
+  if (smile) {
+    g.strokeStyle = 'rgba(120,60,45,0.32)'; g.lineWidth = L(0.0014);
+    for (let i = 0; i < (type === 'squint' ? 3 : 1); i++) {
+      g.beginPath(); g.moveTo(ox + sx * L(0.002), oy + L(0.001 + i * 0.0025)); g.lineTo(ox + sx * L(0.0065), oy + L(i * 0.0035 - 0.001)); g.stroke();
+    }
+    g.beginPath(); g.moveTo(x0 + L(0.003), y0 + L(0.006)); g.quadraticCurveTo(X(cx), Y(cy - 0.0085), x1 - L(0.003), y1 + L(0.006)); g.stroke();
   }
-  return out.filter((f) => (f.score >= 0.75 || (f.n >= 3 && f.score >= 0.6)) && f.eyeR > 0.4).sort((a, b) => a.cx - b.cx).map(({ cx, cy, s, a }) => ({ cx, cy, s, a }));
 }
 
-// --- a mesh that hugs the front of a head made of ellipsoids
+const BROWS = {
+  straight: { w: 0.016, th: 0.0042, arch: 0.0015, tilt: -0.001 },
+  soft: { w: 0.015, th: 0.0036, arch: 0.0025, tilt: -0.0025 },
+  arch: { w: 0.016, th: 0.0028, arch: 0.0042, tilt: 0.0005 },
+  thick: { w: 0.0175, th: 0.0055, arch: 0.0012, tilt: 0.0012 },
+};
+function drawBrow(g, f, cx, cy, sx, col) {
+  const B = BROWS[f.brow];
+  const inner = X(cx - sx * B.w), outer = X(cx + sx * B.w);
+  const yi = Y(cy + 0.001), yo = Y(cy + B.tilt);
+  g.strokeStyle = col; g.globalAlpha = 0.92;
+  for (let i = 0; i < 4; i++) { // tapered: thick inner end, thin outer end
+    g.lineWidth = L(B.th * (1 - i * 0.2));
+    g.beginPath();
+    g.moveTo(inner + (outer - inner) * i * 0.12, yi - L(0.0005) * i);
+    g.quadraticCurveTo(X(cx + sx * B.w * 0.2), Y(cy + B.arch + 0.001), outer, yo);
+    g.stroke();
+  }
+  g.globalAlpha = 1;
+}
+
+function drawMouth(g, f, my) {
+  if (f.mouth === 'grin') {
+    // big open smile with upper teeth
+    const w = 0.022;
+    const path = () => { g.beginPath(); g.moveTo(X(-w), Y(my + 0.004)); g.quadraticCurveTo(X(0), Y(my + 0.0005), X(w), Y(my + 0.004)); g.quadraticCurveTo(X(0), Y(my - 0.026), X(-w), Y(my + 0.004)); g.closePath(); };
+    path(); g.fillStyle = '#5a1a1c'; g.fill();
+    g.save(); path(); g.clip();
+    g.fillStyle = '#f7f4ee'; g.beginPath(); g.moveTo(X(-w), Y(my + 0.006)); g.quadraticCurveTo(X(0), Y(my + 0.002), X(w), Y(my + 0.006)); g.lineTo(X(w), Y(my - 0.004)); g.quadraticCurveTo(X(0), Y(my - 0.008), X(-w), Y(my - 0.004)); g.fill();
+    g.strokeStyle = 'rgba(150,130,120,0.5)'; g.lineWidth = 1.2;
+    for (let i = -3; i <= 3; i++) { g.beginPath(); g.moveTo(X(i * 0.0045), Y(my + 0.002)); g.lineTo(X(i * 0.0045), Y(my - 0.006)); g.stroke(); }
+    g.fillStyle = '#d86a72'; ell(g, X(0), Y(my - 0.02), L(0.012), L(0.006)); g.fill();
+    g.restore();
+    g.strokeStyle = '#b86a62'; g.lineWidth = L(0.0022); path(); g.stroke();
+  } else if (f.mouth === 'small') {
+    g.fillStyle = '#c8746c';
+    g.beginPath(); g.moveTo(X(-0.0095), Y(my)); g.quadraticCurveTo(X(0), Y(my + 0.0045), X(0.0095), Y(my)); g.quadraticCurveTo(X(0), Y(my - 0.0055), X(-0.0095), Y(my)); g.fill();
+    g.strokeStyle = '#7a3430'; g.lineWidth = L(0.0018);
+    g.beginPath(); g.moveTo(X(-0.0095), Y(my)); g.quadraticCurveTo(X(0), Y(my - 0.0012), X(0.0095), Y(my + 0.0004)); g.stroke();
+    radial(g, X(0), Y(my - 0.003), L(0.005), 'rgba(255,230,230,0.25)');
+  } else if (f.mouth === 'lips') {
+    const w = 0.018, lip = '#c75a68';
+    g.fillStyle = lip; // upper lip with cupid's bow
+    g.beginPath(); g.moveTo(X(-w), Y(my + 0.002));
+    g.quadraticCurveTo(X(-0.008), Y(my + 0.006), X(-0.003), Y(my + 0.0065)); g.lineTo(X(0), Y(my + 0.005)); g.lineTo(X(0.003), Y(my + 0.0065));
+    g.quadraticCurveTo(X(0.008), Y(my + 0.006), X(w), Y(my + 0.002));
+    g.quadraticCurveTo(X(0), Y(my - 0.0035), X(-w), Y(my + 0.002)); g.fill();
+    g.fillStyle = shade(lip, 1.08); // lower lip
+    g.beginPath(); g.moveTo(X(-w + 0.002), Y(my + 0.0015)); g.quadraticCurveTo(X(0), Y(my - 0.002), X(w - 0.002), Y(my + 0.0015));
+    g.quadraticCurveTo(X(0), Y(my - 0.012), X(-w + 0.002), Y(my + 0.0015)); g.fill();
+    g.fillStyle = '#f3ece6'; // smile gap with a hint of teeth
+    g.beginPath(); g.moveTo(X(-w + 0.004), Y(my + 0.0015)); g.quadraticCurveTo(X(0), Y(my - 0.0035), X(w - 0.004), Y(my + 0.0015)); g.quadraticCurveTo(X(0), Y(my - 0.0055), X(-w + 0.004), Y(my + 0.0015)); g.fill();
+    g.strokeStyle = '#6e2a30'; g.lineWidth = L(0.0014);
+    g.beginPath(); g.moveTo(X(-w), Y(my + 0.002)); g.quadraticCurveTo(X(0), Y(my - 0.004), X(w), Y(my + 0.002)); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,0.35)'; ell(g, X(0.004), Y(my - 0.0065), L(0.004), L(0.0013)); g.fill();
+  } else {
+    // wide closed grin
+    const w = 0.026;
+    g.strokeStyle = '#6a2c28'; g.lineWidth = L(0.003);
+    g.beginPath(); g.moveTo(X(-w), Y(my + 0.006)); g.bezierCurveTo(X(-0.012), Y(my - 0.006), X(0.012), Y(my - 0.006), X(w), Y(my + 0.006)); g.stroke();
+    g.strokeStyle = 'rgba(150,80,70,0.55)'; g.lineWidth = L(0.0045);
+    g.beginPath(); g.moveTo(X(-0.012), Y(my - 0.0065)); g.quadraticCurveTo(X(0), Y(my - 0.0105), X(0.012), Y(my - 0.0065)); g.stroke();
+    g.strokeStyle = 'rgba(120,60,50,0.35)'; g.lineWidth = L(0.002);
+    for (const sx of [-1, 1]) { g.beginPath(); g.arc(X(sx * (w + 0.002)), Y(my + 0.006), L(0.003), 0, Math.PI * 2); g.stroke(); }
+  }
+}
+
+// ---------- hair (3D) ----------
+// Built on a unit sphere facing +Z, then scaled to the head's radii and turned to face dir.
+export function buildHair(face, c, r, dir) {
+  const grp = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: face.hair, roughness: face.style === 'buzz' ? 0.95 : 0.5, metalness: 0 });
+  const add = (m) => { m.castShadow = true; grp.add(m); return m; };
+  // cap leaving the face open: front edge `front` rad from the top, back edge `back`
+  const cap = (front, rad = 1.07, back = 2.6) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(rad, 36, 20, 0, Math.PI * 2, 0, (front + back) / 2), mat);
+    m.rotation.x = -(back - front) / 2;
+    return add(m);
+  };
+  const blob = (x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) => {
+    const b = add(new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), mat));
+    b.position.set(x, y, z); b.scale.set(sx, sy, sz); b.rotation.set(rx, ry, rz);
+    return b;
+  };
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  if (face.style === 'buzz') {
+    cap(0.8, 1.035);
+  } else if (face.style === 'spiky') {
+    cap(0.9, 1.06);
+    for (let i = 0; i < 40; i++) { // short spikes swept up
+      const th = 0.12 + rnd() * 0.95, ph = rnd() * Math.PI * 2;
+      const n = new THREE.Vector3(Math.sin(th) * Math.sin(ph), Math.cos(th), Math.sin(th) * Math.cos(ph));
+      if (n.z > 0.35 && n.y < 0.8) continue; // keep the forehead clear
+      const len = 0.2 + rnd() * 0.16;
+      const s = add(new THREE.Mesh(new THREE.ConeGeometry(0.12, len, 6), mat));
+      s.position.copy(n).multiplyScalar(1.0 + len * 0.32);
+      s.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n.clone().add(new THREE.Vector3(0, 0.7, 0.15)).normalize());
+    }
+  } else if (face.style === 'fringe') {
+    cap(1.0, 1.07);
+    for (let i = 0; i < 8; i++) { // bangs swept to one side
+      const x = -0.6 + i * 0.17;
+      const z = Math.sqrt(Math.max(0.05, 1 - x * x - 0.36)) + 0.02;
+      blob(x, 0.6 - x * x * 0.25, z, 0.15, 0.27, 0.09, -0.45, x * 0.6, -0.4 + x * 0.15);
+    }
+  } else if (face.style === 'long') {
+    for (const sx of [-1, 1]) { // centre parting
+      const h = new THREE.Mesh(new THREE.SphereGeometry(1.08, 28, 18, sx > 0 ? 0 : Math.PI, Math.PI, 0, 1.9), mat);
+      h.rotation.x = -0.82; h.rotation.z = -sx * 0.05; add(h);
+      blob(sx * 0.86, -0.4, 0.22, 0.27, 1.12, 0.36, 0.1, 0, -sx * 0.08); // curtains framing the face
+      blob(sx * 0.74, -1.3, 0.08, 0.32, 0.55, 0.34, 0.2, 0, sx * 0.25);
+      blob(sx * 0.45, 0.66, 0.66, 0.36, 0.15, 0.15, -0.7, 0, -sx * 0.5); // side-swept front
+    }
+    blob(0, -0.55, -0.42, 1.0, 1.45, 0.62); // back mass
+    blob(0, -1.5, -0.3, 0.85, 0.5, 0.45);
+  }
+  grp.scale.set(r[0], r[1], r[2]);
+  grp.position.set(c[0], c[1], c[2]);
+  if (dir < 0) grp.rotation.y = Math.PI;
+  return grp;
+}
+
+// ---------- face mesh hugging a head made of ellipsoids ----------
 // ells: [{ c:[x,y,z], r:[rx,ry,rz] }] in the head's local space; dir = +1 face toward +Z, -1 toward -Z.
 export function buildFaceMask(tex, { ells, W, Y0, Y1, dir = 1, off = 0.0015, nx = 40, ny = 46 }) {
   const pos = [], uv = [], ok = [];
@@ -237,13 +315,12 @@ export function buildFaceMask(tex, { ells, W, Y0, Y1, dir = 1, off = 0.0015, nx 
   geo.setIndex(idx);
   geo.computeVertexNormals();
   const mat = new THREE.MeshStandardMaterial({
-    map: tex, transparent: true, alphaTest: 0.02, roughness: 0.62, metalness: 0,
-    emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.16,
+    map: tex, transparent: true, alphaTest: 0.01, roughness: 0.6, metalness: 0, depthWrite: false,
+    emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.1,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
   });
   const m = new THREE.Mesh(geo, mat);
   m.userData.faceMask = true;
-  m.userData.heat = 1;
   m.castShadow = false; m.receiveShadow = true;
   m.renderOrder = 2;
   return m;

@@ -166,7 +166,7 @@ export class Human {
     col(H, V(0, 0.08, 0.01), V(0, 0.14, 0.01), 0.1, 'head', true);
     const hair = new THREE.Mesh(new THREE.SphereGeometry(0.112, 28, 16, 0, Math.PI * 2, 0, 1.75), hairMat);
     hair.scale.set(0.98, 1.1, 1.06); hair.position.set(0, 0.125, -0.008); hair.rotation.x = -0.42; hair.castShadow = true;
-    H.add(hair);
+    H.add(hair); this.hair = hair;
     col(H, V(0, 0.17, -0.02), V(0, 0.17, -0.02), 0.095, 'hair', false);
     const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.07, 20, 14), skinMat);
     jaw.scale.set(1.05, 0.8, 1); jaw.position.set(0, 0.045, 0.035); H.add(jaw);
@@ -405,13 +405,28 @@ export class Human {
     g.onSelfSlap(this, at);
   }
 
-  // 惡搞換臉: put a photo face on this human (null restores the drawn face)
+  // 全家出動: a painted look-alike face (null restores the default face)
   applyFace(face) {
     if (this.faceMesh) { this.faceMesh.parent.remove(this.faceMesh); this.faceMesh.geometry.dispose(); this.faceMesh.material.dispose(); this.faceMesh = null; }
     for (const m of this.faceParts) m.visible = !face;
     if (!this._skin0) this._skin0 = this.skinMat.map;
     this.skinMat.map = face && face.skin ? Tex.skin(face.skin) : this._skin0;
     this.skinMat.needsUpdate = true;
+    const hm = this.hair.material;
+    if (hm.userData.c0 == null) hm.userData.c0 = hm.color.getHex();
+    hm.color.setHex(face ? face.hair : hm.userData.c0);
+    // buzz cut: a thin shell hugging the skull with a high hairline
+    const buzz = face && face.style === 'buzz';
+    if (buzz && !this.buzzHair) {
+      const geo = new THREE.SphereGeometry(1, 32, 18, 0, Math.PI * 2, 0, 1.6).rotateX(-0.66);
+      this.buzzHair = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: face.hair, roughness: 1 }));
+      this.buzzHair.scale.set(0.105 * 0.95 * 1.03, 0.105 * 1.12 * 1.03, 0.105 * 1.04 * 1.03);
+      this.buzzHair.position.set(0, 0.11, 0.005);
+      this.buzzHair.castShadow = true;
+      this.b.head.add(this.buzzHair);
+    }
+    if (this.buzzHair) this.buzzHair.visible = buzz;
+    this.hair.visible = !buzz;
     if (!face) return;
     this.faceMesh = buildFaceMask(face.tex, HUMAN_HEAD);
     this.b.head.add(this.faceMesh);

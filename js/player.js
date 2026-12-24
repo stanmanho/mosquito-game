@@ -228,6 +228,31 @@ export class Player {
       g.fx.puff(this.pos, 0xffffff, 16);
     } else if (sk.id === 'shell') this.shield = true;
     else if (sk.id === 'cloak') g.fx.puff(this.pos, 0xb8a8ff, 20);
+    else if (sk.id === 'roar') this.roar(sk.dur);
+  }
+
+  // 台灣媽蚊: "通通給我站好！" — humans freeze, predators back off.
+  roar(dur) {
+    const g = this.game;
+    g.ui.bigText('通通給我站好！', 'skill');
+    g.audio.sfx('roar');
+    g.shakeCam(0.35);
+    g.fx.puff(this.pos, 0xff8fb4, 26);
+    let n = 0;
+    for (const h of g.humans) {
+      const d = h.root.position.distanceTo(this.pos);
+      if (d > 4.5) continue;
+      h.stunT = Math.max(h.stunT || 0, dur);
+      h.pain = 0; h.alert = Math.max(5, h.alert - 30);
+      n++;
+    }
+    for (const c of g.hazards.list) {
+      if (!c.pos || c.cd == null || c.pos.distanceTo(this.pos) > 5) continue;
+      c.cd = Math.max(c.cd, dur);
+      if (c.hopCd != null) c.hopCd = Math.max(c.hopCd, dur);
+      if (c.state === 'chase') { c.state = 'rest'; c.st = 0; }
+    }
+    if (n) g.ui.toast(`${n} 個人類嚇呆了！`, 'skill');
   }
 
   collide() {

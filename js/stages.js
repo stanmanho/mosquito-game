@@ -469,7 +469,7 @@ function study(game) {
 
 export const STAGE_BUILDERS = [bedroom, living, study, ...MORE_STAGES];
 
-// 惡搞換臉: first human is 人類1 (or the boss on the boss stage), second is 人類2
+// 全家出動: the boss stage's human is 爸爸
 export function applyStageFaces(s, index) {
   (s.humans || []).forEach((h, i) => h.applyFace(Faces.get(i === 0 ? (index === 5 ? 'boss' : 'h1') : 'h2')));
 }

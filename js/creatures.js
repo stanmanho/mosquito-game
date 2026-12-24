@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Tex } from './textures.js';
 import { clamp, rand, damp } from './util.js';
-import { Faces, buildFaceMask, ellipsoidHead } from './faces.js';
+import { Faces, buildFaceMask, buildHair, ellipsoidHead } from './faces.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const _v = V(), _v2 = V();
@@ -34,11 +34,12 @@ function buildDragonfly(scale = 1, colors = {}) {
   const eyes = [];
   for (const sx of [-1, 1]) { const e = new THREE.Mesh(sph, em); e.scale.set(3.8 * S, 4 * S, 3.6 * S); e.position.set(sx * 3.2 * S, 1.2 * S, -10 * S); body.add(e); eyes.push(e); }
   if (colors.face) {
-    // 惡搞換臉: human face on the queen, bug eyes pushed out to the sides
+    // 全家出動: mom's look-alike face on the queen, bug eyes perched on her hair like a crown
     head.material = new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: Tex.skin(colors.face.skin), roughness: 0.6 });
     head.scale.set(6 * S, 6.6 * S, 5 * S); head.position.set(0, 1 * S, -11 * S);
-    eyes.forEach((e, i) => { e.scale.multiplyScalar(0.75); e.position.set((i ? 1 : -1) * 6.4 * S, 4.5 * S, -9.5 * S); });
+    eyes.forEach((e, i) => { e.scale.multiplyScalar(0.75); e.position.set((i ? 1 : -1) * 4.6 * S, 7.6 * S, -8.5 * S); });
     body.add(buildFaceMask(colors.face.tex, ellipsoidHead([0, 1 * S, -11 * S], [6 * S, 6.6 * S, 5 * S], -1)));
+    body.add(buildHair(colors.face, [0, 1 * S, -11 * S], [6 * S, 6.6 * S, 5 * S], -1));
   }
   for (let i = 0; i < 10; i++) {
     const s = new THREE.Mesh(sph, i % 2 ? tm : bm);

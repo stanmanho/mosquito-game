@@ -53,6 +53,14 @@ export const SPECIES = [
     skill: { id: 'cloak', name: '光學迷彩', cd: 14, dur: 5, desc: '5 秒內隱形，人類看不見也打不準。' },
     unlock: { stage: 2, rank: 'S', text: '第 3 關取得 S 級以上' },
   },
+  {
+    id: 'mama', name: '台灣媽蚊', latin: 'Culex mater formosana', tag: '最強',
+    desc: '傳說中最強的蚊子，頂著一顆媽媽的頭。飛得快、血超多、一口吸超大口。全家人看到她都會自動立正站好。',
+    body: 0x5a1830, accent: 0xff8fb4, stripe: 0xff8fb4, wingSpots: false, face: 'mom',
+    stats: { speed: 1.3, agility: 1.35, hp: 190, stealth: 1.35, suck: 1.6, size: 1.1 },
+    skill: { id: 'roar', name: '媽媽怒吼', cd: 16, dur: 4, desc: '大吼一聲「通通給我站好！」：附近的人類嚇呆 4 秒，蜻蜓、青蛙、壁虎等天敵也不敢靠近。' },
+    unlock: { stage: 5, cleared: true, text: '打敗魔王「爸爸」' },
+  },
 ];
 
 export const PERKS = [
@@ -104,7 +112,7 @@ export const STAGES = [
     hazards: ['蝙蝠', '青蛙', '營火濃煙', '兩個人類', '捕蚊燈'],
   },
   {
-    id: 'boss1', name: '魔王：滅蚊達人', sub: '阿傑拿著電蚊拍滿屋子追殺你。第三階段會放殺蟲煙霧彈。',
+    id: 'boss1', name: '魔王：滅蚊達人 爸爸', sub: '爸爸拿著電蚊拍滿屋子追殺你。第三階段會放殺蟲煙霧彈。',
     time: 200, target: 170, ambient: 'pc', difficulty: 5, boss: true,
     hazards: ['追殺', '電蚊拍', '殺蟲劑', '踩踏', '煙霧上升', '頭燈'],
   },
@@ -114,7 +122,7 @@ export const STAGES = [
     hazards: ['蜻蜓群', '園丁追殺', '青蛙', '跳蛛', '視野良好'],
   },
   {
-    id: 'queen', name: '最終魔王：蜻蜓女王', sub: '巨大的蜻蜓女王會一直鎖定你俯衝。吸飽吊床上人類的血！',
+    id: 'queen', name: '最終魔王：蜻蜓女王 媽媽', sub: '頂著媽媽的臉的巨大蜻蜓女王會一直鎖定你俯衝。吸飽吊床上人類的血！',
     time: 220, target: 180, ambient: 'night', difficulty: 7, boss: true,
     hazards: ['蜻蜓女王', '護衛蜻蜓', '狂暴化', '人類甦醒'],
   },

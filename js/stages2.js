@@ -286,12 +286,12 @@ function bossHunter(game) {
     exit: { pos: V(0, 2.88, -1.5), normal: V(0, -1, 0) },
     ambientLight: 0.3,
     attract: { pos: V(2.0, 1.6, 1.8), look: V(0, 1.0, 0) },
-    boss: { name: '滅蚊達人 阿傑', sub: '他帶著電蚊拍追著你跑！' },
+    boss: { name: '滅蚊達人 爸爸', sub: '他帶著電蚊拍追著你跑！' },
     onPhase(n, g) {
       if (n === 2) {
         Object.assign(boss.o, { huntSpeed: 1.1, windup: 0.38, toolGap: 4.2, racketDur: 4, actionGap: 0.4, tired: 2.7 });
         head.intensity = 18; headSrc.radius = 1.8; headSrc.intensity = 0.9;
-        g.ui.bigText('阿傑戴上頭燈了！', 'death');
+        g.ui.bigText('爸爸戴上頭燈了！', 'death');
       }
       if (n === 3) {
         Object.assign(boss.o, { huntSpeed: 1.2, windup: 0.35, racketDur: 4.5, toolGap: 3.6, tired: 2.3 });
@@ -418,7 +418,7 @@ function queenCourt(game) {
     ambientLight: 0.2,
     attract: { pos: V(2.4, 1.8, 2.0), look: V(0, 1.1, 0) },
     fog: 0.05,
-    boss: { name: '蜻蜓女王', sub: '女王會鎖定你、不斷俯衝獵殺！' },
+    boss: { name: '蜻蜓女王 媽媽', sub: '女王會鎖定你、不斷俯衝獵殺！' },
     onPhase(n, g) {
       if (n === 2) {
         queen.speedMul = 1.15;

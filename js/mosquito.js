@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Tex } from './textures.js';
-import { Faces, buildFaceMask, ellipsoidHead } from './faces.js';
+import { Faces, buildFaceMask, buildHair, ellipsoidHead } from './faces.js';
 
 // Builds a detailed procedural mosquito. Forward = -Z, up = +Y. ~3.5cm long at scale 1 (exaggerated for gameplay).
 export function buildMosquito(sp) {
@@ -69,11 +69,12 @@ export function buildMosquito(sp) {
   tip.rotation.x = -Math.PI / 2; tip.position.z = -9.5 * S;
   prob.add(tip);
   // palps
+  const palps = [], ants = [];
   for (const sx of [-1, 1]) {
     const pa = new THREE.Mesh(new THREE.CylinderGeometry(0.15 * S, 0.22 * S, 2.6 * S, 5), dark);
     pa.position.set(sx * 0.5 * S, -0.7 * S, -2.2 * S);
     pa.rotation.x = Math.PI / 2 + 0.45;
-    head.add(pa);
+    head.add(pa); palps.push(pa);
   }
   // antennae with whorls
   const antMat = dark;
@@ -81,7 +82,7 @@ export function buildMosquito(sp) {
     const ant = new THREE.Group();
     ant.position.set(sx * 0.6 * S, 0.9 * S, -1.2 * S);
     ant.rotation.set(-0.9, sx * 0.35, 0);
-    head.add(ant);
+    head.add(ant); ants.push([ant, sx]);
     const am = new THREE.Mesh(new THREE.CylinderGeometry(0.1 * S, 0.18 * S, 6 * S, 4), antMat);
     am.position.y = 3 * S; ant.add(am);
     for (let i = 1; i < 6; i++) {
@@ -196,16 +197,22 @@ export function buildMosquito(sp) {
     }
   }
 
-  // 惡搞換臉: a big human face on the mosquito's head
-  const face = Faces.get('mosquito');
+  let probFly = 0.5;
+  // 全家出動: a big look-alike human head on the mosquito
+  const face = sp.face ? Faces.byId(sp.face) : Faces.get('mosquito');
   if (face) {
-    hm.material = new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: Tex.skin(face.skin), roughness: 0.6, transparent: ghost, opacity: ghost ? 0.7 : 1 });
-    hm.scale.set(1.9 * S, 2.15 * S, 1.8 * S);
+    const r = [1.9 * S, 2.15 * S, 1.8 * S];
+    hm.material = new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: Tex.skin(face.skin), roughness: 0.6, emissive: face.skin, emissiveIntensity: 0.1, transparent: ghost, opacity: ghost ? 0.7 : 1 });
+    // palps would cover the face; antennae sprout from the top of the hair instead
+    for (const pa of palps) pa.visible = false;
+    for (const [ant, sx] of ants) { ant.position.set(sx * 0.75 * S, 1.75 * S, 0.1 * S); ant.rotation.set(-0.3, 0, -sx * 0.32); ant.scale.setScalar(0.6); }
+    hm.scale.set(r[0], r[1], r[2]);
     for (const e of eyes) e.visible = false;
-    const mask = buildFaceMask(face.tex, ellipsoidHead([0, 0, 0], [1.9 * S, 2.15 * S, 1.8 * S], -1));
-    head.add(mask);
+    head.add(buildFaceMask(face.tex, ellipsoidHead([0, 0, 0], r, -1)));
+    head.add(buildHair(face, [0, 0, 0], r, -1));
     head.scale.multiplyScalar(2.3);
     prob.scale.multiplyScalar(0.55); prob.position.y = -1.3 * S;
+    probFly = -0.7; // hang down from the mouth instead of across the face
   }
 
   root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.userData.noThermal = false; } });
@@ -216,7 +223,7 @@ export function buildMosquito(sp) {
   const bloodCol = new THREE.Color(0x9a0a14);
   const tmpC = new THREE.Color();
   return {
-    root, body, head, prob, abd, segs, legs, wings, bellyMat, dark,
+    root, body, head, prob, abd, segs, legs, wings, bellyMat, dark, hasFace: !!face,
     setOpacity(o) {
       root.traverse((m) => {
         if (!m.isMesh) return;
@@ -246,7 +253,7 @@ export function buildMosquito(sp) {
         m.scale.x = r * 1.25; m.scale.y = r;
       });
       abd.rotation.x = 0.18 + (landed ? 0.25 : 0) + Math.sin(t * 3) * 0.03 + (sucking ? Math.sin(t * 8) * 0.04 : 0);
-      prob.rotation.x = landed ? 1.1 : 0.5;
+      prob.rotation.x = landed ? 1.1 : probFly;
       // legs dangle in flight, spread when landed
       for (const L of legs) {
         L.parts[0].rotation.z = L.base[0] * (landed ? 1.05 : 0.7);

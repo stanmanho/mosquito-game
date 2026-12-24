@@ -110,6 +110,7 @@ export class AudioEngine {
       case 'warn': this._tone(520, 0.12, { type: 'square', gain: 0.14 }); this._tone(520, 0.12, { type: 'square', gain: 0.14, when: 0.16 }); break;
       case 'level': [523, 659, 784, 1046].forEach((f, i) => this._tone(f, 0.25, { type: 'triangle', gain: 0.2, when: i * 0.08 })); break;
       case 'skill': this._tone(400, 0.4, { type: 'sawtooth', gain: 0.12, f1: 1600 }); break;
+      case 'roar': this._tone(330, 0.55, { type: 'sawtooth', gain: 0.22, f1: 180 }); this._tone(415, 0.5, { type: 'square', gain: 0.1, f1: 220, when: 0.04 }); this._noise(0.45, { f0: 1200, f1: 400, q: 1.2, gain: 0.3 }); break;
       case 'death': this._tone(600, 0.9, { type: 'sawtooth', gain: 0.2, f1: 60 }); break;
       case 'stuck': this._noise(0.3, { f0: 300, q: 8, gain: 0.3 }); break;
       case 'tongue': this._noise(0.1, { f0: 600, f1: 200, q: 4, gain: 0.5 }); this._tone(300, 0.1, { gain: 0.3, f1: 120 }); break;
