@@ -11,6 +11,7 @@ import { Hazards } from './hazards.js';
 import { buildStage } from './stages.js';
 import { Player, applyPerk } from './player.js';
 import { buildMosquito } from './mosquito.js';
+import { applyStageFaces } from './stages.js';
 import { SPECIES, PERKS, STAGES, RANKS, RANK_MULT, RANK_TITLES, MISSIONS, MISSION_TEXT } from './data.js';
 import { clamp, damp, rand, pick, closestOnSegment } from './util.js';
 
@@ -154,7 +155,12 @@ export class Game {
     this.audio.stopMusic();
     this.ui.hud(false);
   }
+  refreshFaces() {
+    if (this.stage) applyStageFaces(this.stage, this.stageIndex);
+    if (this.showcase) this.setShowcase(this.showcaseIdx || 0);
+  }
   setShowcase(idx) {
+    this.showcaseIdx = idx;
     if (this.showcase) this.scene.remove(this.showcase.root);
     this.showcase = buildMosquito(SPECIES[idx]);
     this.showcase.blood = 0;
@@ -583,11 +589,13 @@ export class Game {
     this.scene.traverse((m) => {
       if (!m.isMesh || skip.has(m)) return;
       if (on) {
+        if (m.userData.faceMask) { m.visible = false; return; }
         if (m.userData.orig) return;
         m.userData.orig = m.material;
         const h = clamp(m.userData.heat ?? (m.material.color && m.material.color.r > 0.8 && m.material.color.g < 0.5 ? 1 : 0.05), 0, 1);
         m.material = this._tmats[Math.round(h * 10)];
-      } else if (m.userData.orig) {
+      } else if (m.userData.faceMask) m.visible = true;
+      else if (m.userData.orig) {
         m.material = m.userData.orig; m.userData.orig = null;
       }
     });
@@ -693,19 +701,35 @@ export class Game {
     cam.position.copy(center).add(off);
     cam.lookAt(center);
     cam.fov = 50; cam.updateProjectionMatrix();
+    const fh = this.faceCam && this.humans[0];
+    if (fh) {
+      // 惡搞換臉 preview: look the first human in the face
+      const head = fh.b.head.localToWorld(V(0, 0.1, 0.02));
+      const fwd = fh.b.head.localToWorld(V(0, 0.1, 1)).sub(head).normalize();
+      const side = V().crossVectors(fwd, V(0, 1, 0));
+      if (side.lengthSq() < 1e-4) side.set(1, 0, 0);
+      side.normalize();
+      cam.position.copy(head).addScaledVector(fwd, 0.62).addScaledVector(side, Math.sin(this.attractT * 0.4) * 0.12).add(V(0, 0.03, 0));
+      cam.lookAt(head.clone().addScaledVector(side, -0.07));
+    }
+    this._faceCamOn = !!fh;
     for (const u of this.stage.updaters) u(dt, this.t);
     this.hazards.list.forEach((h) => h.update(dt, this, this.dummyPlayer()));
-    for (const hh of this.humans) hh.update(dt, null);
+    for (const hh of this.humans) { hh.update(dt, null); if (fh) hh.icon.visible = false; }
     this.fx.update(dt, (x, y, z) => this.hazards.windAt(V(x, y, z)));
     if (this.showcase) {
       const s = this.showcase;
       const fwd = V(); cam.getWorldDirection(fwd);
       const right = V().crossVectors(fwd, cam.up).normalize();
       const p = cam.position.clone().addScaledVector(fwd, 0.16).addScaledVector(right, this.ui.wide ? 0.055 : 0).add(V(0, -0.012 + Math.sin(this.attractT * 1.3) * 0.004, 0));
+      if (fh) p.copy(cam.position).addScaledVector(fwd, 0.3).addScaledVector(right, -0.1).add(V(0, -0.015 + Math.sin(this.attractT * 1.3) * 0.006, 0));
       s.root.position.copy(p);
-      s.root.lookAt(cam.position.clone().addScaledVector(right, 0.6).add(V(0, 0.02, 0)));
-      s.root.rotateY(Math.PI + Math.sin(this.attractT * 0.5) * 0.4);
-      s.root.scale.setScalar(1.6);
+      if (fh) { s.root.lookAt(cam.position); s.root.rotateY(Math.PI + 0.35 + Math.sin(this.attractT * 0.5) * 0.3); }
+      else {
+        s.root.lookAt(cam.position.clone().addScaledVector(right, 0.6).add(V(0, 0.02, 0)));
+        s.root.rotateY(Math.PI + Math.sin(this.attractT * 0.5) * 0.4);
+      }
+      s.root.scale.setScalar(fh ? 3.4 : 1.6);
       s.update(dt, { blood: 0.2 + Math.sin(this.attractT * 0.4) * 0.2, speed: 0.5 });
     }
   }

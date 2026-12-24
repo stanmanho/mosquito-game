@@ -5,6 +5,7 @@ import { Human, buildRacket, buildSprayCan } from './human.js';
 import { Fan, Zapper, Coil, Gecko, Web, AirCon } from './hazards.js';
 import { rand } from './util.js';
 import { MORE_STAGES } from './stages2.js';
+import { Faces } from './faces.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.7, ...o });
@@ -468,6 +469,11 @@ function study(game) {
 
 export const STAGE_BUILDERS = [bedroom, living, study, ...MORE_STAGES];
 
+// 惡搞換臉: first human is 人類1 (or the boss on the boss stage), second is 人類2
+export function applyStageFaces(s, index) {
+  (s.humans || []).forEach((h, i) => h.applyFace(Faces.get(i === 0 ? (index === 5 ? 'boss' : 'h1') : 'h2')));
+}
+
 export function buildStage(game, index) {
   const s = STAGE_BUILDERS[index](game);
   const b = s.b;
@@ -478,6 +484,7 @@ export function buildStage(game, index) {
   }
   s.exitMesh = b.exitPortal(s.exit.pos, s.exit.normal);
   s.humans = s.humans || [s.human];
+  applyStageFaces(s, index);
   s.group = b.group;
   s.colliders = b.colliders;
   s.heightfields = b.heightfields;

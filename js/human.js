@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Tex } from './textures.js';
+import { buildFaceMask, HUMAN_HEAD } from './faces.js';
 import { clamp, closestOnSegment, damp, rand, pick, smooth, angleDamp } from './util.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -183,10 +184,12 @@ export class Human {
       const brow = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.005, 0.008), hairMat);
       brow.position.set(sx * 0.038, 0.148, 0.098); brow.rotation.z = sx * -0.12; H.add(brow);
       (this.eyes ||= []).push({ eye, iris, lid });
+      (this.faceParts ||= []).push(eye, lid, brow);
     }
     const mouth = new THREE.Mesh(new THREE.CapsuleGeometry(0.004, 0.026, 4, 8), lipMat);
     mouth.rotation.z = Math.PI / 2; mouth.position.set(0, 0.06, 0.1); H.add(mouth);
     this.mouth = mouth;
+    this.faceParts.push(nose, mouth);
 
     // limbs
     for (const s of ['L', 'R']) {
@@ -402,6 +405,18 @@ export class Human {
     g.onSelfSlap(this, at);
   }
 
+  // 惡搞換臉: put a photo face on this human (null restores the drawn face)
+  applyFace(face) {
+    if (this.faceMesh) { this.faceMesh.parent.remove(this.faceMesh); this.faceMesh.geometry.dispose(); this.faceMesh.material.dispose(); this.faceMesh = null; }
+    for (const m of this.faceParts) m.visible = !face;
+    if (!this._skin0) this._skin0 = this.skinMat.map;
+    this.skinMat.map = face && face.skin ? Tex.skin(face.skin) : this._skin0;
+    this.skinMat.needsUpdate = true;
+    if (!face) return;
+    this.faceMesh = buildFaceMask(face.tex, HUMAN_HEAD);
+    this.b.head.add(this.faceMesh);
+  }
+
   // Midge venom: once the player leaves, the bitten spot itches like crazy.
   itch(col, local, localN) {
     this.itchQ = { col, local: local.clone(), n: localN.clone(), delay: 0.35 };
@@ -523,6 +538,10 @@ export class Human {
     this.icon.position.copy(head).add(_v.set(0, 0.28, 0));
     let k = this.awake ? (this.alert > 60 || this.action ? 'e' : this.alert > 30 ? 'q' : null) : (this.alert > 55 ? 'q' : 'z');
     if (this.action && this.action.windup && this.action.phase === 'windup') k = 'e';
+    if (this.faceMesh) {
+      const fm = this.faceMesh, j = this.stunT > 0 ? 0.07 : this.itchT > 0 ? 0.035 : 0;
+      fm.scale.set(1 + Math.sin(this.t * 31) * j, 1 - Math.sin(this.t * 31) * j * 0.6, 1);
+    }
     if (this.stunT > 0) { k = 'x'; this.b.head.rotateZ(Math.sin(this.t * 14) * 0.03); }
     else if (this.itchT > 0) { k = 'i'; this.b.head.rotateZ(Math.sin(this.t * 9) * 0.04); }
     this.icon.visible = !!k;

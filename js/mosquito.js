@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Tex } from './textures.js';
+import { Faces, buildFaceMask, ellipsoidHead } from './faces.js';
 
 // Builds a detailed procedural mosquito. Forward = -Z, up = +Y. ~3.5cm long at scale 1 (exaggerated for gameplay).
 export function buildMosquito(sp) {
@@ -49,8 +50,9 @@ export function buildMosquito(sp) {
   head.position.set(0, 0.2 * S, -5.2 * S);
   body.add(head);
   const hm = new THREE.Mesh(sph, dark); hm.scale.set(1.9 * S, 1.8 * S, 1.8 * S); head.add(hm);
+  const eyes = [];
   for (const sx of [-1, 1]) {
-    const e = new THREE.Mesh(sph, eyeMat);
+    const e = new THREE.Mesh(sph, eyeMat); eyes.push(e);
     e.scale.set(1.35 * S, 1.6 * S, 1.4 * S);
     e.position.set(sx * 1.15 * S, 0.3 * S, -0.5 * S);
     head.add(e);
@@ -192,6 +194,18 @@ export function buildMosquito(sp) {
       w.pivot.position.y = 4.4 * S;
       w.blur.scale.setScalar(0.75); w.blur.position.y = 4.4 * S;
     }
+  }
+
+  // 惡搞換臉: a big human face on the mosquito's head
+  const face = Faces.get('mosquito');
+  if (face) {
+    hm.material = new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: Tex.skin(face.skin), roughness: 0.6, transparent: ghost, opacity: ghost ? 0.7 : 1 });
+    hm.scale.set(1.9 * S, 2.15 * S, 1.8 * S);
+    for (const e of eyes) e.visible = false;
+    const mask = buildFaceMask(face.tex, ellipsoidHead([0, 0, 0], [1.9 * S, 2.15 * S, 1.8 * S], -1));
+    head.add(mask);
+    head.scale.multiplyScalar(2.3);
+    prob.scale.multiplyScalar(0.55); prob.position.y = -1.3 * S;
   }
 
   root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.userData.noThermal = false; } });

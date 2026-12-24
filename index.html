@@ -99,10 +99,34 @@
       <p class="tagline">今晚，你是一隻蚊子。<br>吸飽血，活著回去。</p>
       <div class="menu">
         <button class="btn primary" data-go="species">開始遊戲</button>
+        <button class="btn" data-go="faces">惡搞換臉</button>
         <button class="btn" data-go="howto">玩法說明</button>
         <button class="btn" data-go="settings">設定</button>
       </div>
       <p class="hint">建議：iPad 橫向・開啟聲音・用 Safari「加入主畫面」全螢幕遊玩</p>
+    </div>
+  </section>
+
+  <section id="scr-faces" class="screen">
+    <header class="scr-head"><button class="btn ghost" data-go="title">‹ 返回</button><h2>惡搞換臉</h2><span class="fz-head-r"><button class="btn" id="fzPeek">看看效果</button></span></header>
+    <div class="fz-wrap">
+      <div class="fz-photo">
+        <div class="fz-canvas-box"><canvas id="fzCanvas"></canvas><div id="fzEmpty"><b>把家人朋友的臉放進遊戲！</b><span>選一張正面、清楚的合照或自拍，會自動找出每張臉，<br>可以讓他們當被叮的人類、魔王，甚至是你操控的蚊子。</span></div></div>
+        <div class="fz-tools">
+          <label class="btn primary fz-file">選擇照片<input type="file" id="fzFile" accept="image/*"></label>
+          <button class="btn" id="fzAdd">＋ 手動加臉</button>
+          <button class="btn" id="fzDel">刪除這張臉</button>
+          <label class="fz-range">大小<input type="range" id="fzSize" min="10" max="400" value="80"></label>
+          <label class="fz-range">旋轉<input type="range" id="fzRot" min="-60" max="60" value="0"></label>
+        </div>
+        <p class="fz-status" id="fzStatus"></p>
+      </div>
+      <div class="fz-side">
+        <h3>每張臉要當誰？</h3>
+        <div id="fzList" class="scrollable"></div>
+        <p class="fz-note">🔒 照片只存在這台裝置的瀏覽器裡，不會上傳到任何地方。</p>
+        <button class="btn ghost" id="fzClear">全部清除</button>
+      </div>
     </div>
   </section>
 
@@ -214,6 +238,7 @@
         <div><b>讓人類打自己</b><p>停在人身上時，巴掌打下來的<em>最後一刻</em>才起飛，他就會打到自己、痛得停手幾秒，趁機去叮別的地方！</p></div>
         <div><b>挑戰任務</b><p>每關 3 個任務 (畫面左上角)，完成可加分並在選關畫面點亮 ★。</p></div>
         <div><b>隱藏露珠</b><p>每關藏著 3 顆發光露珠，常躲在家具後面或底下。撿到可回復生命。熱感視覺下更容易找。</p></div>
+        <div><b>惡搞換臉</b><p>在主選單按「惡搞換臉」，選一張合照，會自動找出每張臉。讓家人當被叮的人類、魔王、蜻蜓女王，甚至是你操控的蚊子！照片只存在這台裝置，不會上傳。</p></div>
         <div><b>評分</b><p>吸滿目標後飛進綠色出口逃脫。依吸血量、連擊、閃避、時間、存活評定 D · C · B · A · S · SS · SSS。</p></div>
       </div>
       <p class="note">鍵盤：WASD/方向鍵 飛行、空白鍵 衝刺/吸血、Shift 懸停、E 閃避、Q 技能、T 熱感、C 校正、Esc 暫停</p>

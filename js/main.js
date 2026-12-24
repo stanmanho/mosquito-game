@@ -1,15 +1,17 @@
 import { UI } from './ui.js';
 import { Game } from './game.js';
 import { SPECIES, STAGES, MISSIONS, MISSION_TEXT, RANKS } from './data.js';
+import { Faces } from './faces.js';
+import { initFaceEditor } from './faceEditor.js';
 
 const $ = (id) => document.getElementById(id);
 const ui = new UI();
-let game;
+let game, faceEd;
 let spIdx = 0, stIdx = 0;
 let mode = ('ontouchstart' in window && window.DeviceOrientationEvent) ? 'tilt' : 'touch';
 const params = new URLSearchParams(location.search);
 
-function boot() {
+async function boot() {
   try {
     game = new Game(ui);
   } catch (e) {
@@ -18,6 +20,8 @@ function boot() {
     return;
   }
   window.__game = game;
+  await Faces.load().catch((e) => console.warn('faces', e));
+  faceEd = initFaceEditor(game);
   const hot = window.claude?.hot;
   if (hot) {
     hot.snapshot?.(() => ({ save: game.save }));
@@ -127,6 +131,7 @@ function go(name) {
   if (name === 'stage') renderStages();
   if (name === 'ready') syncReady();
   if (name === 'settings') syncSettings();
+  if (name === 'faces') faceEd.open(); else if (ui.screen === 'faces') faceEd.close();
   if (name === 'title' && game.state !== 'title') game.showAttract(stIdx, spIdx);
   ui.show(name);
 }

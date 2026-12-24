@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Tex } from './textures.js';
 import { clamp, rand, damp } from './util.js';
+import { Faces, buildFaceMask, ellipsoidHead } from './faces.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const _v = V(), _v2 = V();
@@ -30,7 +31,15 @@ function buildDragonfly(scale = 1, colors = {}) {
   const th = new THREE.Mesh(sph, bm); th.scale.set(5 * S, 5.5 * S, 8 * S); body.add(th);
   const head = new THREE.Mesh(sph, bm); head.scale.set(5 * S, 4.5 * S, 4 * S); head.position.z = -9 * S; body.add(head);
   const em = new THREE.MeshPhysicalMaterial({ color: eye, metalness: 0.4, roughness: 0.1, clearcoat: 1, iridescence: 0.8, emissive: eye, emissiveIntensity: 0.25 });
-  for (const sx of [-1, 1]) { const e = new THREE.Mesh(sph, em); e.scale.set(3.8 * S, 4 * S, 3.6 * S); e.position.set(sx * 3.2 * S, 1.2 * S, -10 * S); body.add(e); }
+  const eyes = [];
+  for (const sx of [-1, 1]) { const e = new THREE.Mesh(sph, em); e.scale.set(3.8 * S, 4 * S, 3.6 * S); e.position.set(sx * 3.2 * S, 1.2 * S, -10 * S); body.add(e); eyes.push(e); }
+  if (colors.face) {
+    // 惡搞換臉: human face on the queen, bug eyes pushed out to the sides
+    head.material = new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: Tex.skin(colors.face.skin), roughness: 0.6 });
+    head.scale.set(6 * S, 6.6 * S, 5 * S); head.position.set(0, 1 * S, -11 * S);
+    eyes.forEach((e, i) => { e.scale.multiplyScalar(0.75); e.position.set((i ? 1 : -1) * 6.4 * S, 4.5 * S, -9.5 * S); });
+    body.add(buildFaceMask(colors.face.tex, ellipsoidHead([0, 1 * S, -11 * S], [6 * S, 6.6 * S, 5 * S], -1)));
+  }
   for (let i = 0; i < 10; i++) {
     const s = new THREE.Mesh(sph, i % 2 ? tm : bm);
     s.scale.set(1.9 * S, 1.9 * S, 3.4 * S); s.position.z = (9 + i * 5) * S; s.position.y = -i * 0.25 * S; body.add(s);
@@ -109,7 +118,7 @@ export class Flyer {
       ...o,
     };
     if (kind === 'bat') this.model = buildBat();
-    else if (kind === 'queen') this.model = buildDragonfly(5.5, { body: 0x7a1a10, tail: 0xd8a020, eye: 0xff3020, wing: 0xffe0b0 });
+    else if (kind === 'queen') this.model = buildDragonfly(5.5, { body: 0x7a1a10, tail: 0xd8a020, eye: 0xff3020, wing: 0xffe0b0, face: Faces.get('queen') });
     else this.model = buildDragonfly(1, o.colors || {});
     this.group = this.model.root;
     this.pos = home.clone().add(V(rand(-0.5, 0.5), rand(-0.2, 0.2), rand(-0.5, 0.5)));
