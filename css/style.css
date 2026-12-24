@@ -284,10 +284,14 @@ select { font: inherit; font-size: 16px; padding: 8px 12px; border-radius: 10px;
 #misList li::before, .mis-res li::before { content: "☆ "; color: rgba(255, 207, 74, 0.6); }
 #misList li.done, .mis-res li.done { color: #ffcf4a; }
 #misList li.done::before, .mis-res li.done::before { content: "★ "; color: #ffcf4a; }
+#misList li.mis-head, .mis-res li.mis-head { font-size: 11px; color: rgba(246, 239, 233, 0.5); letter-spacing: 1px; }
+#misList li.mis-head::before, .mis-res li.mis-head::before { content: none; }
+#resUnlock .unl.soft { background: rgba(255, 143, 180, 0.1); border-color: rgba(255, 143, 180, 0.5); color: #ffb3cb; }
 .mis-res { list-style: none; padding: 0; margin: 10px 0 4px; font-size: 14px; line-height: 1.7; color: rgba(246, 239, 233, 0.75); text-align: left; }
 .st-card .mis { font-size: 12px; line-height: 1.5; color: rgba(246, 239, 233, 0.6); margin: 0; padding: 0; list-style: none; }
 .st-card .mis li.done { color: #ffcf4a; }
 .st-card .mis li::before { content: "☆ "; } .st-card .mis li.done::before { content: "★ "; }
+.st-card .mis li.mis-head { font-size: 11px; opacity: 0.7; } .st-card .mis li.mis-head::before { content: none; }
 
 /* suck power meter */
 #suckMeter { position: absolute; left: 50%; bottom: calc(54px + var(--sab)); transform: translateX(-50%); width: 220px; text-align: center; font-size: 13px; font-weight: 900; text-shadow: 0 1px 3px #000; }

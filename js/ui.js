@@ -87,8 +87,9 @@ export class UI {
 
   missions(list) {
     const html = (list || []).map((m) => `<li class="${m.done ? 'done' : ''}">${m.text}</li>`).join('');
-    $('misList').innerHTML = html;
-    $('psMis').innerHTML = html;
+    const head = '<li class="mis-head">加分挑戰（不做也能過關）</li>';
+    $('misList').innerHTML = head + html;
+    $('psMis').innerHTML = head + html;
   }
 
   boss(info) {
@@ -213,6 +214,11 @@ export class UI {
     $('resUnlock').innerHTML = '';
     $('resMis').innerHTML = (r.missions || []).map((m) => `<li class="${m.done ? 'done' : ''}">${m.text}</li>`).join('');
     $('rsNext').hidden = !r.hasNext;
+    if (!r.cleared && r.short > 0) {
+      const d = document.createElement('div'); d.className = 'unl soft';
+      d.textContent = `只差 ${r.short} μL 就過關了！` + (r.helpNext ? '再試一次會多給你 20 秒、目標也會降低。' : '');
+      $('resUnlock').appendChild(d);
+    }
     this.show('result');
     // count up
     const t0 = performance.now(), dur = 1400;

@@ -103,12 +103,13 @@ export class Game {
     this.input.invert = s.invert;
     this.audio.setVolume(s.volume);
     this.audio.musicOn = s.music;
+    this.audio.setMusicVolume(s.musicVol ?? 0.7);
     this.bloom.enabled = this.quality >= 1;
     this.renderer.shadowMap.enabled = true;
   }
 
   loadSave() {
-    const def = { best: {}, unlocked: ['culex', 'albopictus', 'anopheles', 'midge'], cleared: [], settings: { sens: 1, invert: false, quality: -1, volume: 0.8, music: true, tutorial: true }, plays: 0 };
+    const def = { best: {}, unlocked: SPECIES.map((x) => x.id), cleared: [], fails: {}, settings: { sens: 1, invert: false, quality: -1, volume: 0.8, music: true, tutorial: true }, plays: 0 };
     try {
       const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
       if (s) { const r = { ...def, ...s, settings: { ...def.settings, ...(s.settings || {}) } }; for (const id of def.unlocked) if (!r.unlocked.includes(id)) r.unlocked.push(id); return r; }
@@ -151,7 +152,7 @@ export class Game {
     this.state = 'title';
     this.setShowcase(speciesIdx);
     this.attractT = 0;
-    this.audio.stopMusic();
+    this.audio.playMusic('menu');
     this.ui.hud(false);
   }
   setShowcase(idx) {
@@ -169,14 +170,21 @@ export class Game {
     this.player = new Player(this, this.species);
     this.player.reset(this.stage.spawn);
     this.lives = 3;
-    this.timeLeft = this.stageDef.time;
+    // "never give up" helper: each failed try on this stage (max 3) adds time, lowers the
+    // target a bit and slows enemy wind-ups. Clearing the stage resets it.
+    this.save.fails = this.save.fails || {};
+    this.helpLv = Math.min(3, this.save.fails[stageIdx] || 0);
+    this.target = Math.round(this.stageDef.target * (1 - 0.07 * this.helpLv));
+    this.timeLeft = this.stageDef.time + 20 * this.helpLv;
+    this.overtimeUsed = false;
+    this.tickSec = 99;
     this.score = { blood: 0, bites: 0, dodges: 0, deaths: 0, combo: 0, maxCombo: 0, near: 0 };
     this.comboMult = 1;
     this.levelMarks = [0.25, 0.5, 0.75];
     this.level = 1;
     this.perksTaken = [];
     this.exitOpen = false;
-    this.assist = 1;
+    this.assist = 1 + 0.08 * this.helpLv;
     this.threats.clear();
     this.nearCd = 0;
     this.hotspots = [];
@@ -192,7 +200,8 @@ export class Game {
     this.ui.setSkill(this.species.skill);
     this.audio.init();
     this.audio.ambient(this.stageDef.ambient);
-    this.audio.startMusic();
+    this.audio.tension = 0;
+    this.audio.playMusic(this.stageDef.boss ? (stageIdx === STAGES.length - 1 ? 'final' : 'boss') : 'stage', { shift: [0, 3, -2, 5, 2, 0, -3, 0][stageIdx] || 0 });
     this.tutorialStep = this.save.settings.tutorial && stageIdx === 0 ? 0 : 99;
     this.tutT = 0;
     this.save.plays++;
@@ -201,6 +210,7 @@ export class Game {
     this.ui.boss(this.stage.boss || null);
     this.ui.bigText(this.stageDef.name, 'stage');
     if (this.stage.boss) { setTimeout(() => this.state === 'playing' && this.ui.toast(this.stage.boss.sub, 'exit'), 1800); this.audio.sfx('boss'); }
+    if (this.helpLv) setTimeout(() => this.state === 'playing' && this.ui.toast(`第 ${this.helpLv + 1} 次挑戰：多給你 ${20 * this.helpLv} 秒，目標降到 ${this.target} μL，敵人也變慢了！`, 'skill'), this.stage.boss ? 4200 : 2000);
     this.camera.position.copy(this.player.pos).add(V(0, 0.1, 0.3));
   }
 
@@ -293,7 +303,7 @@ export class Game {
       this.score.combo++;
       this.score.maxCombo = Math.max(this.score.maxCombo, this.score.combo);
       this.comboMult = Math.min(2.5, 1 + 0.2 * this.score.combo);
-      if (this.score.combo >= 1) this.ui.toast(`成功脫身！連擊 ×${this.comboMult.toFixed(2)}`, 'combo');
+      if (this.score.combo >= 1) { this.ui.toast(`成功脫身！連擊 ×${this.comboMult.toFixed(2)}`, 'combo'); this.audio.sfx('combo'); }
     }
     this.landSucked = 0;
   }
@@ -309,7 +319,7 @@ export class Game {
     }
     this.landSucked += gained;
     if (this.landSucked > this.mis.gulp) { this.mis.gulp = this.landSucked; if (Math.floor(this.landSucked) !== Math.floor(this.landSucked - gained)) this.checkMissions(); }
-    const over = this.player.blood > this.stageDef.target;
+    const over = this.player.blood > this.target;
     this.score.blood += gained * 10 * this.comboMult * (over ? 1.5 : 1);
     if (Math.random() < 0.05) this.fx.blood(this.player.pos, 1);
     for (const h of this.hotspots) if (h.active) { h.amount -= gained; h.active = false; }
@@ -450,6 +460,7 @@ export class Game {
     this.input.clear();
     this.ui.showPerks(this.level, choices, (perk) => {
       applyPerk(this.player, perk.id);
+      this.audio.sfx('perk');
       this.perksTaken.push(perk.id);
       this.player.hp = Math.min(this.player.maxHp, this.player.hp + 25);
       this.state = 'playing';
@@ -620,7 +631,7 @@ export class Game {
     if (this.missions) for (const m of this.missions) if (m.k === 'nodeath' && cleared && s.deaths === 0) m.done = true;
     const misDone = (this.missions || []).filter((m) => m.done).length;
     const misPts = misDone * 400;
-    rows.push(['吸血量 (含連擊加成)', `${Math.round(this.player.blood)} / ${def.target} μL`, bloodPts]);
+    rows.push(['吸血量 (含連擊加成)', `${Math.round(this.player.blood)} / ${this.target} μL`, bloodPts]);
     rows.push(['叮咬次數', `${s.bites} 次`, bites]);
     rows.push(['驚險閃避', `${s.dodges} 次`, dodges]);
     rows.push(['剩餘時間', cleared ? `${Math.floor(this.timeLeft)} 秒` : '—', timeB]);
@@ -628,7 +639,7 @@ export class Game {
     rows.push(['零死亡', s.deaths === 0 ? '是' : `陣亡 ${s.deaths} 次`, noDeath - pen]);
     rows.push(['挑戰任務', `${misDone} / ${(this.missions || []).length}`, misPts]);
     const total = Math.max(0, bloodPts + bites + dodges + timeB + escB + noDeath - pen + misPts);
-    const base = def.target * 10;
+    const base = def.target * 10; // ranks always judged on the full target
     let ri = 0;
     for (let i = RANKS.length - 1; i >= 0; i--) if (total >= RANK_MULT[i] * base) { ri = i; break; }
     if (!cleared) ri = Math.min(ri, 1);
@@ -639,21 +650,21 @@ export class Game {
     if (newBest) this.save.best[this.stageIndex] = { score: total, rank, species: this.species.id };
     else if (RANKS.indexOf(rank) > RANKS.indexOf(prev.rank)) prev.rank = rank;
     if (cleared && !this.save.cleared.includes(this.stageIndex)) this.save.cleared.push(this.stageIndex);
+    this.save.fails = this.save.fails || {};
+    this.save.fails[this.stageIndex] = cleared ? 0 : (this.save.fails[this.stageIndex] || 0) + 1;
     this.save.missions = this.save.missions || {};
     const prevM = this.save.missions[this.stageIndex] || [];
     this.save.missions[this.stageIndex] = (this.missions || []).map((m, i) => !!(m.done || prevM[i]));
     const unlocks = [];
-    for (const sp of SPECIES) {
-      if (!sp.unlock || this.save.unlocked.includes(sp.id)) continue;
-      const b = this.save.best[sp.unlock.stage];
-      if (sp.unlock.cleared ? this.save.cleared.includes(sp.unlock.stage) : b && RANKS.indexOf(b.rank) >= RANKS.indexOf(sp.unlock.rank)) { this.save.unlocked.push(sp.id); unlocks.push(sp); }
-    }
+    const short = cleared ? 0 : Math.max(0, Math.ceil(this.target - this.player.blood));
     this.writeSave();
     this.ui.showResults({
       cleared, escaped, rows, total, rank, title: RANK_TITLES[rank], newBest, unlocks,
-      stageName: def.name, missions: this.missions, species: this.species, maxCombo: s.maxCombo, hasNext: this.stageIndex < STAGES.length - 1 && cleared,
+      stageName: def.name, short, helpNext: !cleared && this.helpLv < 3, missions: this.missions, species: this.species, maxCombo: s.maxCombo, hasNext: this.stageIndex < STAGES.length - 1 && cleared,
     });
     this.audio.sfx(cleared ? 'clear' : 'death');
+    this.audio.jingle(cleared ? 'win' : 'lose');
+    this.audio.playMusic('menu', { delay: 2.6 });
   }
 
   // ------------------------------------------------------------ main loop
@@ -721,7 +732,19 @@ export class Game {
     this.nearCd -= rdt;
     // timer
     this.timeLeft -= dt;
-    if (this.timeLeft <= 0) { this.timeLeft = 0; this.endStage(p.blood >= this.stageDef.target, false); return; }
+    if (this.timeLeft <= 0) {
+      // overtime: close enough (75%+) gets one extra 25 s
+      if (!this.overtimeUsed && p.blood < this.target && p.blood >= this.target * 0.75 && !p.dead) {
+        this.overtimeUsed = true; this.timeLeft = 25; this.tickSec = 99;
+        this.ui.bigText('延長賽！再 25 秒', 'full');
+        this.ui.toast(`只差 ${Math.ceil(this.target - p.blood)} μL，衝啊！`, 'near');
+        this.audio.sfx('overtime');
+      } else { this.timeLeft = 0; this.endStage(p.blood >= this.target, false); return; }
+    }
+    if (this.timeLeft < 10.5) {
+      const sec = Math.ceil(this.timeLeft);
+      if (sec !== this.tickSec) { this.tickSec = sec; this.audio.sfx(sec <= 3 ? 'tick2' : 'tick'); }
+    }
     if (inp.pop('thermal')) this.setThermal(!this.thermal);
     // light / visibility
     let light = this.stage.ambientLight;

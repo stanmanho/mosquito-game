@@ -31,7 +31,7 @@ export class Player {
     this.t = 0;
   }
 
-  get target() { return this.game.stageDef.target; }
+  get target() { return this.game.target || this.game.stageDef.target; }
   get growth() { return this.blood / this.target; }
   get size() { return this.sp.stats.size * (1 + 0.45 * Math.min(1.5, this.growth)); }
   get radius() { return 0.011 * this.size; }

@@ -192,7 +192,8 @@
       <label class="row"><span>畫質</span>
         <select id="stQuality"><option value="-1">自動</option><option value="0">流暢</option><option value="1">平衡</option><option value="2">極致</option></select>
       </label>
-      <label class="row"><span>音量</span><input type="range" id="stVol" min="0" max="1" step="0.05"></label>
+      <label class="row"><span>總音量</span><input type="range" id="stVol" min="0" max="1" step="0.05"></label>
+      <label class="row"><span>音樂音量</span><input type="range" id="stMusVol" min="0" max="1" step="0.05"></label>
       <label class="row check"><input type="checkbox" id="stMusic"><span>背景音樂</span></label>
       <label class="row check"><input type="checkbox" id="stTut"><span>顯示新手教學</span></label>
       <div class="row-btns"><button class="btn primary" id="stBack">完成</button></div>
@@ -213,9 +214,10 @@
         <div><b>熱感視覺</b><p>按「熱感」切換紅外線視角，像真正的蚊子一樣看見人類的體溫與呼出的二氧化碳。</p></div>
         <div><b>貪吸 / 輕吸</b><p>吸血時<em>往前傾</em> (或搖桿往前) 是貪吸：吸得快但人類很痛、很快發現；<em>往後仰</em>是輕吸：慢但安靜。</p></div>
         <div><b>讓人類打自己</b><p>停在人身上時，巴掌打下來的<em>最後一刻</em>才起飛，他就會打到自己、痛得停手幾秒，趁機去叮別的地方！</p></div>
-        <div><b>挑戰任務</b><p>每關 3 個任務 (畫面左上角)，完成可加分並在選關畫面點亮 ★。</p></div>
+        <div><b>過關只要一件事</b><p>在時間內<em>吸滿目標血量</em>就過關！左上角的 3 個 ☆ 是<em>加分挑戰，不做也能過關</em>，想拿 S 級以上再來挑戰。</p></div>
+        <div><b>不會讓你卡關</b><p>所有關卡和蚊子一開始就能玩。同一關失敗越多次，下次就多給時間、目標降低、敵人變慢。時間到時如果已經吸到 75%，還有一次 25 秒的<em>延長賽</em>！</p></div>
         <div><b>隱藏露珠</b><p>每關藏著 3 顆發光露珠，常躲在家具後面或底下。撿到可回復生命。熱感視覺下更容易找。</p></div>
-        <div><b>全家出動</b><p>魔王關的「爸爸」、最終魔王「蜻蜓女王」都長得像我們家的人。選蚊子時可以換上查理或小弟的臉；打敗爸爸，還能解鎖最強的「台灣媽蚊」！</p></div>
+        <div><b>全家出動</b><p>魔王關的「爸爸」、最終魔王「蜻蜓女王」都長得像我們家的人。選蚊子時可以換上查理或小弟的臉，或直接當最強的「台灣媽蚊」！</p></div>
         <div><b>評分</b><p>吸滿目標後飛進綠色出口逃脫。依吸血量、連擊、閃避、時間、存活評定 D · C · B · A · S · SS · SSS。</p></div>
       </div>
       <p class="note">鍵盤：WASD/方向鍵 飛行、空白鍵 衝刺/吸血、Shift 懸停、E 閃避、Q 技能、T 熱感、C 校正、Esc 暫停</p>

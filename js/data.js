@@ -35,7 +35,6 @@ export const SPECIES = [
     body: 0x1e1a1a, accent: 0xd9d9d9, stripe: 0xd9d9d9, wingSpots: false, lyre: true,
     stats: { speed: 1.1, agility: 1.15, hp: 90, stealth: 1.0, suck: 1.55, size: 0.95 },
     skill: { id: 'frenzy', name: '狂暴吸血', cd: 15, dur: 4, desc: '4 秒內吸血速度 ×3。' },
-    unlock: { stage: 0, rank: 'B', text: '第 1 關取得 B 級以上' },
   },
   {
     id: 'giant', name: '巨型變異蚊', latin: 'Toxorhynchites mutant', tag: '坦克型',
@@ -43,7 +42,6 @@ export const SPECIES = [
     body: 0x1d4a5a, accent: 0x7fe0d0, stripe: 0x3a8f9a, wingSpots: false, metallic: true,
     stats: { speed: 0.86, agility: 0.82, hp: 170, stealth: 0.7, suck: 1.3, size: 1.45 },
     skill: { id: 'shell', name: '幾丁裝甲', cd: 16, dur: 8, desc: '8 秒內抵擋一次致命攻擊。' },
-    unlock: { stage: 1, rank: 'A', text: '第 2 關取得 A 級以上' },
   },
   {
     id: 'phantom', name: '幻影蚊', latin: 'Culicidae spectra', tag: '傳說',
@@ -51,7 +49,6 @@ export const SPECIES = [
     body: 0x6a5aa8, accent: 0xd8ccff, stripe: null, wingSpots: false, ghost: true,
     stats: { speed: 1.2, agility: 1.2, hp: 100, stealth: 1.6, suck: 1.25, size: 1.0 },
     skill: { id: 'cloak', name: '光學迷彩', cd: 14, dur: 5, desc: '5 秒內隱形，人類看不見也打不準。' },
-    unlock: { stage: 2, rank: 'S', text: '第 3 關取得 S 級以上' },
   },
   {
     id: 'mama', name: '台灣媽蚊', latin: 'Culex mater formosana', tag: '最強',
@@ -59,7 +56,6 @@ export const SPECIES = [
     body: 0x5a1830, accent: 0xff8fb4, stripe: 0xff8fb4, wingSpots: false, face: 'mom',
     stats: { speed: 1.3, agility: 1.35, hp: 190, stealth: 1.35, suck: 1.6, size: 1.1 },
     skill: { id: 'roar', name: '媽媽怒吼', cd: 16, dur: 4, desc: '大吼一聲「通通給我站好！」：附近的人類嚇呆 4 秒，蜻蜓、青蛙、壁虎等天敵也不敢靠近。' },
-    unlock: { stage: 5, cleared: true, text: '打敗魔王「爸爸」' },
   },
 ];
 
@@ -88,42 +84,42 @@ export const RANK_MULT = [0, 1.0, 1.7, 2.4, 3.1, 3.8, 4.6]; // × stage base sco
 export const STAGES = [
   {
     id: 'bedroom', name: '臥室・深夜', practice: true, sub: '熟睡的人類。小心翻身與蚊香。',
-    time: 150, target: 120, ambient: 'night', difficulty: 0,
+    time: 240, target: 100, ambient: 'night', difficulty: 0,
     hazards: ['蚊香', '電風扇', '捕蚊燈', '睡夢揮手'],
   },
   {
     id: 'living', name: '客廳・追劇', practice: true, sub: '清醒的人類，手邊有電蚊拍與殺蟲劑。',
-    time: 160, target: 130, ambient: 'tv', difficulty: 1,
+    time: 240, target: 110, ambient: 'tv', difficulty: 1,
     hazards: ['電蚊拍', '殺蟲劑', '拍手', '捕蚊燈', '電風扇'],
   },
   {
     id: 'study', name: '書房・熬夜電競', practice: true, sub: '高度警戒的玩家。牆上有壁虎、角落有蜘蛛網。',
-    time: 170, target: 150, ambient: 'pc', difficulty: 2,
+    time: 250, target: 125, ambient: 'pc', difficulty: 2,
     hazards: ['壁虎', '蜘蛛網', '冷氣', '電蚊拍', '殺蟲劑', '拍手'],
   },
   {
     id: 'kitchen', name: '廚房・宵夜', sub: '會走動的人類在巡邏。桌上的跳蛛會撲向你，小心黏蠅紙和抽油煙機。',
-    time: 180, target: 150, ambient: 'pc', difficulty: 3,
+    time: 260, target: 135, ambient: 'pc', difficulty: 3,
     hazards: ['走動的人類', '跳蛛', '黏蠅紙', '抽油煙機', '爐火', '踩踏'],
   },
   {
     id: 'camping', name: '夏夜露營', sub: '營火邊有兩個人類。蝙蝠靠聲音獵殺你，青蛙會一路跳過來。',
-    time: 180, target: 160, ambient: 'night', difficulty: 4,
+    time: 260, target: 145, ambient: 'night', difficulty: 4,
     hazards: ['蝙蝠', '青蛙', '營火濃煙', '兩個人類', '捕蚊燈'],
   },
   {
     id: 'boss1', name: '魔王：滅蚊達人 爸爸', sub: '爸爸拿著電蚊拍滿屋子追殺你。第三階段會放殺蟲煙霧彈。',
-    time: 200, target: 170, ambient: 'pc', difficulty: 5, boss: true,
+    time: 280, target: 155, ambient: 'pc', difficulty: 5, boss: true,
     hazards: ['追殺', '電蚊拍', '殺蟲劑', '踩踏', '煙霧上升', '頭燈'],
   },
   {
     id: 'garden', name: '黃昏花園', sub: '天還亮，人類看得很清楚。蜻蜓是蚊子的天敵，會成群追獵。',
-    time: 180, target: 160, ambient: 'night', difficulty: 6,
+    time: 270, target: 150, ambient: 'night', difficulty: 6,
     hazards: ['蜻蜓群', '園丁追殺', '青蛙', '跳蛛', '視野良好'],
   },
   {
     id: 'queen', name: '最終魔王：蜻蜓女王 媽媽', sub: '頂著媽媽的臉的巨大蜻蜓女王會一直鎖定你俯衝。吸飽吊床上人類的血！',
-    time: 220, target: 180, ambient: 'night', difficulty: 7, boss: true,
+    time: 300, target: 165, ambient: 'night', difficulty: 7, boss: true,
     hazards: ['蜻蜓女王', '護衛蜻蜓', '狂暴化', '人類甦醒'],
   },
 ];

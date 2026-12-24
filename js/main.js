@@ -26,6 +26,10 @@ async function boot() {
     hot.ready?.((d) => { if (d?.save) { game.save = { ...game.save, ...d.save }; } });
   }
   ui.onStamp = () => game.audio.sfx('stamp');
+  // browsers only allow sound after a touch: start audio (and the menu music) on the first one
+  const unlockAudio = () => game.audio.init();
+  for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) window.addEventListener(ev, unlockAudio, { passive: true });
+  document.addEventListener('visibilitychange', () => game.audio.suspend(document.hidden));
   game.showAttract(0, 0);
   setTimeout(() => $('loading').classList.add('done'), 300);
   ui.show('title');
@@ -55,7 +59,6 @@ function wire() {
 
   // species
   $('spGo').addEventListener('click', () => {
-    if (!game.save.unlocked.includes(SPECIES[spIdx].id)) return;
     game.audio.sfx('ui2');
     go('stage');
   });
@@ -88,8 +91,8 @@ function wire() {
 
   // pause
   ui.pause = (on) => {
-    if (on) { game.state = 'paused'; game.audio.setBuzz(0); game.audio.setHeart(0); ui.show('pause'); }
-    else { game.state = 'playing'; game.input.clear(); ui.show(null); }
+    if (on) { game.state = 'paused'; game.audio.setBuzz(0); game.audio.setHeart(0); game.audio.setMusicVolume((game.save.settings.musicVol ?? 0.7) * 0.4); ui.show('pause'); }
+    else { game.state = 'playing'; game.input.clear(); game.audio.setMusicVolume(game.save.settings.musicVol ?? 0.7); ui.show(null); }
   };
   $('psResume').addEventListener('click', () => ui.pause(false));
   $('psCalib').addEventListener('click', () => { game.input.calibrate(); ui.toast('已將目前角度設為水平'); ui.pause(false); });
@@ -113,6 +116,7 @@ function wire() {
   });
   $('stVol').addEventListener('input', (e) => { s().volume = +e.target.value; apply(); });
   $('stMusic').addEventListener('change', (e) => { s().music = e.target.checked; apply(); });
+  $('stMusVol').addEventListener('input', (e) => { s().musicVol = +e.target.value; apply(); });
   $('stTut').addEventListener('change', (e) => { s().tutorial = e.target.checked; apply(); });
   $('stBack').addEventListener('click', () => { game.audio.sfx('ui'); goBack(); });
   const apply = () => { game.applySettings(); game.writeSave(); };
@@ -137,22 +141,20 @@ function renderSpecies() {
   const strip = $('spStrip');
   strip.innerHTML = '';
   SPECIES.forEach((sp, i) => {
-    const unlocked = game.save.unlocked.includes(sp.id);
     const b = document.createElement('button');
-    b.className = 'sp-card' + (i === spIdx ? ' sel' : '') + (unlocked ? '' : ' locked');
+    b.className = 'sp-card' + (i === spIdx ? ' sel' : '');
     b.innerHTML = '<i></i><b></b><span></span>';
     b.querySelector('i').style.background = `linear-gradient(90deg, #${sp.body.toString(16).padStart(6, '0')}, #${sp.accent.toString(16).padStart(6, '0')})`;
     b.querySelector('b').textContent = sp.name;
-    b.querySelector('span').textContent = unlocked ? sp.tag : sp.unlock.text;
+    b.querySelector('span').textContent = sp.tag;
     b.addEventListener('click', () => { spIdx = i; game.audio.sfx('ui'); renderSpecies(); });
     strip.appendChild(b);
   });
   const sp = SPECIES[spIdx];
-  const unlocked = game.save.unlocked.includes(sp.id);
   $('spTag').textContent = sp.tag;
   $('spName').textContent = sp.name;
   $('spLatin').textContent = sp.latin;
-  $('spDesc').textContent = unlocked ? sp.desc : `尚未解鎖：${sp.unlock.text}`;
+  $('spDesc').textContent = sp.desc;
   const st = sp.stats;
   const rows = [['速度', st.speed / 1.3], ['靈活', st.agility / 1.4], ['生命', st.hp / 170], ['隱匿', st.stealth / 1.6], ['吸血', st.suck / 1.6], ['體型', st.size / 1.5]];
   $('spStats').innerHTML = rows.map(([n, v]) => `<div class="stat"><span>${n}</span><div class="sb"><i style="width:${Math.round(Math.min(1, v) * 100)}%"></i></div></div>`).join('');
@@ -172,7 +174,6 @@ function renderSpecies() {
     });
     fr.appendChild(c);
   }
-  $('spGo').disabled = !unlocked;
   game.setShowcase(spIdx);
 }
 
@@ -180,7 +181,7 @@ function renderStages() {
   const list = $('stageList');
   list.innerHTML = '';
   STAGES.forEach((st, i) => {
-    const unlocked = i === 0 || game.save.cleared.includes(i - 1) || params.has('all');
+    const unlocked = true; // every stage is open from the start
     const best = game.save.best[i];
     const b = document.createElement('button');
     b.className = 'st-card' + (unlocked ? '' : ' locked') + (st.boss ? ' boss' : '');
@@ -193,7 +194,7 @@ function renderStages() {
     b.querySelector('.meta').textContent = `目標 ${st.target} μL｜限時 ${Math.floor(st.time / 60)}:${String(st.time % 60).padStart(2, '0')}` + (best ? `｜最佳 ${best.score.toLocaleString()}` : '');
     b.querySelector('.chips').innerHTML = st.hazards.map((h) => `<span>${h}</span>`).join('');
     const ms = (game.save.missions || {})[i] || [];
-    b.querySelector('.mis').innerHTML = unlocked ? (MISSIONS[i] || []).map(([k, n], j) => `<li class="${ms[j] ? 'done' : ''}">${MISSION_TEXT[k](n)}</li>`).join('') : '';
+    b.querySelector('.mis').innerHTML = unlocked ? '<li class="mis-head">加分挑戰（不做也能過關）</li>' + (MISSIONS[i] || []).map(([k, n], j) => `<li class="${ms[j] ? 'done' : ''}">${MISSION_TEXT[k](n)}</li>`).join('') : '';
     const be = b.querySelector('.best');
     if (best) { be.textContent = best.rank; be.style.color = RANKS.indexOf(best.rank) >= 6 ? '#ffcf4a' : RANKS.indexOf(best.rank) >= 4 ? '#e3263f' : '#f6efe9'; }
     b.addEventListener('click', () => {
@@ -222,6 +223,7 @@ function syncSettings() {
   $('stQuality').value = String(s.quality);
   $('stVol').value = s.volume;
   $('stMusic').checked = s.music;
+  $('stMusVol').value = s.musicVol ?? 0.7;
   $('stTut').checked = s.tutorial;
 }
 
